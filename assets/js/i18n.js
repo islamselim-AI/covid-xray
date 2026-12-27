@@ -23,6 +23,24 @@
 (function () {
   'use strict';
 
+  /* Flags as inline SVG, not emoji: Windows ships no flag glyphs, so an emoji
+     flag shows up there as a two-letter code. Each drawing is a plain vector
+     scaled to a fixed height, so the row looks the same on every machine.
+     Egypt's eagle and Turkey's star are simplified to what reads at 15px. */
+  const FLAGS = {
+    ar: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="6.67" fill="#CE1126"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#000"/><path fill="#C09300" d="M15 8.35c.55 0 1 .45 1 1v1.9c0 .55-.45 1-1 1s-1-.45-1-1v-1.9c0-.55.45-1 1-1z"/><path fill="#C09300" d="M14 9.4 9.6 8.5 13.6 11Z"/><path fill="#C09300" d="M16 9.4 20.4 8.5 16.4 11Z"/></svg>',
+    en: '<svg viewBox="0 0 60 30" aria-hidden="true" focusable="false"><rect width="60" height="30" fill="#012169"/><path d="M0 0 60 30M60 0 0 30" stroke="#fff" stroke-width="6"/><path d="M0 0 60 30M60 0 0 30" stroke="#C8102E" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></svg>',
+    de: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="6.67" fill="#000"/><rect y="6.67" width="30" height="6.66" fill="#DD0000"/><rect y="13.33" width="30" height="6.67" fill="#FFCE00"/></svg>',
+    tr: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#E30A17"/><circle cx="11.6" cy="10" r="5" fill="#fff"/><circle cx="13.4" cy="10" r="4" fill="#E30A17"/><path fill="#fff" d="M17.00 7.40 L17.62 9.15 L19.47 9.20 L18.00 10.32 L18.53 12.10 L17.00 11.05 L15.47 12.10 L16.00 10.32 L14.53 9.20 L16.38 9.15 Z"/></svg>',
+    ru: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="6.67" fill="#fff"/><rect y="6.67" width="30" height="6.66" fill="#0039A6"/><rect y="13.33" width="30" height="6.67" fill="#D52B1E"/></svg>',
+    es: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="30" height="20" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/></svg>',
+    fr: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="10" height="20" fill="#002395"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ED2939"/></svg>',
+  };
+
+  /* Order in the switcher: Arabic first because it is the default language,
+     then English, then the rest in the order they are being published. */
+  const ORDER = ['ar', 'en', 'de', 'tr', 'ru', 'es', 'fr', 'it'];
+
   /* One entry per interface language. `label` is what the language menu shows. */
   const LANGS = [
     { code: 'ar', label: 'العربية', dir: 'rtl' },
@@ -31,10 +49,10 @@
     /* Written and checked, but not approved for the live site yet: `ready: false`
        keeps a language out of the menu and out of ?lang= until it is reviewed.
        Publishing one is flipping its flag to true, nothing else. */
-    { code: 'es', label: 'Español', dir: 'ltr', ready: false },
-    { code: 'fr', label: 'Français', dir: 'ltr', ready: false },
+    { code: 'es', label: 'Español', dir: 'ltr' },
+    { code: 'fr', label: 'Français', dir: 'ltr' },
     { code: 'tr', label: 'Türkçe', dir: 'ltr' },
-    { code: 'ru', label: 'Русский', dir: 'ltr', ready: false },
+    { code: 'ru', label: 'Русский', dir: 'ltr' },
   ];
 
   function isReady(code) {
@@ -2280,11 +2298,9 @@
     if (desc) desc.setAttribute('content', t('page.desc'));
 
     document.querySelectorAll('.lang-switch').forEach((box) => {
-      const lab = box.querySelector('.lang-toggle-label');
-      if (lab) lab.textContent = langLabel(current);
       box.setAttribute('aria-label', t('lang.switch'));
-      box.querySelectorAll('.lang-opt').forEach((b) => {
-        b.setAttribute('aria-selected', String(b.getAttribute('data-lang') === current));
+      box.querySelectorAll('.lang-flag').forEach((b) => {
+        b.setAttribute('aria-current', String(b.getAttribute('data-lang') === current));
       });
     });
   }
@@ -2305,59 +2321,29 @@
     return l ? l.label : code;
   }
 
-  function closeLangMenu(box) {
-    if (!box) return;
-    box.classList.remove('open');
-    const menu = box.querySelector('.lang-menu');
-    const toggle = box.querySelector('.lang-toggle');
-    if (menu) menu.hidden = true;
-    if (toggle) toggle.setAttribute('aria-expanded', 'false');
-  }
-
-  /* Compact language control: the current language on one button, the full list in
-     a menu. Built from LANGS, so a new language needs no markup change. */
+  /* Language control: one flag per language, in a single row. Built from
+     LANGS and ORDER, so adding a language is one dictionary plus one flag. */
   function renderLangSwitch() {
     const boxes = document.querySelectorAll('.lang-switch');
     if (!boxes.length) return;
+    const shown = ORDER
+      .map((code) => LANGS.find((l) => l.code === code))
+      .filter((l) => l && l.ready !== false && FLAGS[l.code]);
     boxes.forEach((box) => {
       box.innerHTML =
-        '<button type="button" class="lang-toggle" aria-haspopup="listbox" aria-expanded="false">' +
-          '<span class="lang-toggle-label">' + langLabel(current) + '</span>' +
-          '<span class="lang-caret" aria-hidden="true"></span>' +
-        '</button>' +
-        '<ul class="lang-menu" role="listbox" hidden>' +
-        LANGS.filter((l) => l.ready !== false).map((l) =>
-          '<li role="none"><button type="button" role="option" class="lang-opt" data-lang="' + l.code +
-          '" lang="' + l.code + '" aria-selected="' + String(l.code === current) + '">' + l.label + '</button></li>'
+        '<div class="lang-row">' +
+        shown.map((l) =>
+          '<button type="button" class="lang-flag" data-lang="' + l.code +
+          '" lang="' + l.code + '" title="' + l.label + '"' +
+          ' aria-label="' + l.label + '" aria-current="' + String(l.code === current) + '">' +
+          FLAGS[l.code] + '</button>'
         ).join('') +
-        '</ul>';
+        '</div>';
       box.setAttribute('aria-label', t('lang.switch'));
-
-      const toggle = box.querySelector('.lang-toggle');
-      const menu = box.querySelector('.lang-menu');
-      toggle.addEventListener('click', () => {
-        const willOpen = menu.hidden;
-        document.querySelectorAll('.lang-switch.open').forEach(closeLangMenu);
-        menu.hidden = !willOpen;
-        toggle.setAttribute('aria-expanded', String(willOpen));
-        box.classList.toggle('open', willOpen);
-      });
-      box.querySelectorAll('.lang-opt').forEach((b) => {
-        b.addEventListener('click', () => { setLang(b.getAttribute('data-lang')); closeLangMenu(box); });
+      box.querySelectorAll('.lang-flag').forEach((b) => {
+        b.addEventListener('click', () => setLang(b.getAttribute('data-lang')));
       });
     });
-
-    if (!renderLangSwitch.bound) {
-      renderLangSwitch.bound = true;
-      document.addEventListener('click', (e) => {
-        document.querySelectorAll('.lang-switch.open').forEach((b) => {
-          if (!b.contains(e.target)) closeLangMenu(b);
-        });
-      });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') document.querySelectorAll('.lang-switch.open').forEach(closeLangMenu);
-      });
-    }
   }
 
   function init() {
