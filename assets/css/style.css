@@ -283,7 +283,7 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:1px;border
 
 /* ================= header auth ================= */
 .head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
-.nm{white-space:nowrap}
+.nm{white-space:nowrap;unicode-bidi:isolate}
 .auth-box{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border:1px solid rgba(127,178,229,.45);border-radius:12px;padding:8px 12px}
 .auth-state{font-size:14px;color:#DCEBFA;max-width:230px}
 .btn-small{font-size:15px;padding:8px 14px}
@@ -454,6 +454,14 @@ html[dir="ltr"] .head-side{align-items:flex-start}
   .lang-toggle{font-size:14px;padding:7px 10px;border-radius:11px}
   .lang-menu{min-width:200px}
   .lang-opt{font-size:14.5px;padding:10px 12px}
+  /* Phones: the tab row and the review tables were pushing the page wider
+     than the screen (a sideways scroll of about 20px). Let the tabs wrap and
+     let the table cells wrap instead of forcing one long line. */
+  .tabs{flex-wrap:wrap}
+  .tab{font-size:14px;padding:7px 12px}
+  .stat-table{font-size:14px}
+  .stat-table th,.stat-table td{padding:4px 5px}
+  .stat-table td.tnum,.stat-table th.tnum,.stat-table.matrix thead th{white-space:normal}
 }
 
 /* ================= trial mode ================= */
