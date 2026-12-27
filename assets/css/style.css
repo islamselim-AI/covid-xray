@@ -27,7 +27,10 @@ body{
   background:linear-gradient(180deg,#F7FBFF 0%,#EEF5FC 100%);
   background-attachment:fixed;
 }
-.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 28px}
+/* wide screens: fill the page, but keep prose at a readable measure */
+@media (min-width:1400px){.wrap{max-width:1440px;padding:0 40px}}
+.card>p,.card>ul,.card>ol,.about p,.about-caveat,.about-headline,.site-foot p{max-width:78ch}
 .hidden{display:none !important}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .muted{color:var(--muted)}
@@ -272,7 +275,7 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:1px;border
 @media (max-width:560px){
   body{font-size:17px}
   .card{padding:22px 18px 24px}
-  .wrap{padding:0 14px}
+  .wrap{padding:0 16px}
   .preview-box{gap:14px}
   .about-metrics{font-size:14px}
   .about-metrics th,.about-metrics td{padding:5px 6px}
@@ -375,6 +378,7 @@ input.invalid,select.invalid,textarea.invalid{border-color:#B3261E;background:#F
 .stat-label{font-size:14.5px;color:var(--sky);line-height:1.4}
 .dash-grid{display:grid;grid-template-columns:1fr;gap:18px}
 @media (min-width:1100px){.dash-grid{grid-template-columns:1fr 1fr}}
+@media (min-width:1500px){.dash-grid{grid-template-columns:1fr 1fr 1fr}}
 .dash-block{background:#fff;border:1px solid var(--sky-line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
 .dash-block h3{margin:0 0 10px;font-size:18px;color:var(--navy)}
 .stat-table{width:100%;border-collapse:collapse;font-size:16px;table-layout:auto}
@@ -417,18 +421,40 @@ input.invalid,select.invalid,textarea.invalid{border-color:#B3261E;background:#F
 .head-main{flex:1 1 380px;min-width:0}
 .head-side{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 html[dir="ltr"] .head-side{align-items:flex-start}
-.lang-switch{
-  display:inline-flex;gap:2px;padding:3px;
-  background:rgba(255,255,255,.08);border:1px solid rgba(127,178,229,.45);border-radius:999px;
+/* language control — compact button + full list, same chips as his portfolio */
+.lang-switch{position:relative;display:inline-flex}
+.lang-toggle{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:inherit;font-size:15px;font-weight:700;line-height:1.2;
+  color:#DCEBFA;background:rgba(255,255,255,.10);
+  border:2px solid rgba(127,178,229,.55);border-radius:12px;
+  padding:8px 12px;cursor:pointer;
+  transition:background .15s,border-color .15s;
 }
-.lang-btn{
-  font-family:inherit;font-size:14px;font-weight:700;line-height:1;
-  color:#DCEBFA;background:transparent;border:0;border-radius:999px;
-  padding:6px 13px;cursor:pointer;transition:background .15s,color .15s;
+.lang-toggle:hover,.lang-switch.open .lang-toggle{background:rgba(127,178,229,.28);border-color:var(--sky)}
+.lang-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.lang-caret{width:0;height:0;border-inline:5px solid transparent;border-top:6px solid currentColor;transition:transform .15s}
+.lang-switch.open .lang-caret{transform:rotate(180deg)}
+.lang-menu{
+  position:absolute;top:calc(100% + 6px);inset-inline-end:0;z-index:60;
+  margin:0;padding:6px;list-style:none;min-width:190px;
+  background:#fff;border:1px solid var(--sky-line);border-radius:12px;
+  box-shadow:0 10px 30px rgba(11,37,69,.18);
 }
-.lang-btn[aria-pressed="true"]{background:var(--sky);color:var(--navy)}
-.lang-btn:hover:not([aria-pressed="true"]){background:rgba(127,178,229,.25)}
-.lang-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.lang-opt{
+  display:block;width:100%;text-align:start;
+  font-family:inherit;font-size:15px;font-weight:600;line-height:1.3;
+  color:var(--navy);background:transparent;border:0;border-radius:8px;
+  padding:9px 12px;cursor:pointer;
+}
+.lang-opt:hover{background:var(--sky-light)}
+.lang-opt[aria-selected="true"]{background:var(--sky);color:var(--navy)}
+.lang-opt:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+@media (max-width:560px){
+  .lang-toggle{font-size:14px;padding:7px 10px;border-radius:11px}
+  .lang-menu{min-width:200px}
+  .lang-opt{font-size:14.5px;padding:10px 12px}
+}
 
 /* ================= trial mode ================= */
 .banner-trial{
