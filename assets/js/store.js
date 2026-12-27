@@ -116,6 +116,27 @@
       return backend.remove(name, id);
     },
 
+    /* Anonymous trial analysis.
+     *
+     * This is the only write that works without signing in, and it goes to its own
+     * collection (`trial`) — never to cases / caseImages / research_cases, so trial
+     * runs can never mix with the doctor's own records or his dashboard counts.
+     * The Firestore rules allow create only on `trial` for a signed-out client,
+     * deny read / update / delete, validate the document shape and cap its size.
+     */
+    async saveTrial(rec) {
+      const id = 'trial-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      if (kind === 'local') {
+        await local.put('trial', id, { ...rec, id });
+        return id;
+      }
+      const doc = Object.assign({}, rec, {
+        serverTime: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+      await db.collection('trial').doc(id).set(doc);
+      return id;
+    },
+
     /* cases */
     async saveCase(c) {
       const id = c.id || ('case-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));

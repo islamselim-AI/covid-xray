@@ -13,7 +13,6 @@
 
   #print-report{
     display:block !important;
-    direction:rtl;
     font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;
     color:#111;
   }
@@ -64,15 +63,15 @@
     border-bottom:1px solid #C9D9EC;padding-bottom:1px;
   }
   table.pr-table{width:100%;border-collapse:collapse;font-size:9pt}
-  table.pr-table th,table.pr-table td{border:1px solid #C9D9EC;padding:2px 6px;text-align:right;line-height:1.35}
+  table.pr-table th,table.pr-table td{border:1px solid #C9D9EC;padding:2px 6px;text-align:start;line-height:1.35}
   table.pr-table th{background:#E9F2FB;color:#0B2545;font-weight:700;width:32%}
   table.pr-table td.pr-num{font-variant-numeric:tabular-nums}
 
   table.pr-probs{width:100%;border-collapse:collapse;font-size:9pt}
-  table.pr-probs th,table.pr-probs td{border:1px solid #C9D9EC;padding:2px 6px;text-align:right;line-height:1.35}
+  table.pr-probs th,table.pr-probs td{border:1px solid #C9D9EC;padding:2px 6px;text-align:start;line-height:1.35}
   table.pr-probs th{background:#E9F2FB;color:#0B2545}
   table.pr-probs tr.pr-top td{font-weight:700;background:#F2F7FD}
-  table.pr-probs td.pr-num{font-variant-numeric:tabular-nums;text-align:left;direction:ltr}
+  table.pr-probs td.pr-num{font-variant-numeric:tabular-nums;text-align:end;direction:ltr}
 
   .pr-note{font-size:8.5pt;color:#333;margin:4px 0 0;line-height:1.45}
   .pr-note ul{margin:3px 0 0;padding-inline-start:16px}

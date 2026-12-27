@@ -1,11 +1,17 @@
 /* COVID-19 chest X-ray demo — client-side inference, intake form, records.
    Preprocessing mirrors Islam Selim's Kaggle notebook exactly:
-   RGB, resized to 150x150, pixels / 255, one image per prediction. */
+   RGB, resized to 150x150, pixels / 255, one image per prediction.
+
+   Two modes, decided by whether anyone is signed in:
+     trial  — a visitor may run TRIAL_LIMIT analyses with no account. Nothing is
+              stored: not on the server (the rules deny it) and not in this
+              browser's case store. Only a counter is kept, plus the language.
+     full   — signed in: unlimited analyses, cases saved to the account. */
 
 const CXR_CLASSES = [
-  { ar: 'كوفيد-19', en: 'COVID-19' },
-  { ar: 'طبيعي', en: 'Normal' },
-  { ar: 'التهاب رئوي فيروسي', en: 'Viral Pneumonia' },
+  { key: 'cls.covid', en: 'COVID-19' },
+  { key: 'cls.normal', en: 'Normal' },
+  { key: 'cls.pneumonia', en: 'Viral Pneumonia' },
 ];
 
 const CXR = {
@@ -21,10 +27,96 @@ const CXR = {
   dirty: false,
   records: [],
   nameEdited: false,
+  trialResult: false,   // the result on screen came from a trial run
 };
 window.CXR = CXR;
 
 const $ = (id) => document.getElementById(id);
+const t = (k, v) => window.CXRI18N.t(k, v);
+/* Plural-aware lookup: uses key.one when n is 1 and that form exists. */
+const tn = (key, n, vars) => t((n === 1 && window.CXRI18N.hasKey(key + '.one')) ? key + '.one' : key, Object.assign({ n }, vars || {}));
+const classLabel = (i) => (CXR_CLASSES[i] ? t(CXR_CLASSES[i].key) : '—');
+const classLabelEn = (i) => (CXR_CLASSES[i] ? CXR_CLASSES[i].en : '—');
+/* Secondary label only when it adds something (in English it would repeat). */
+const classSub = (i) => {
+  const en = classLabelEn(i);
+  return en && en !== classLabel(i) ? ` <span class="muted small">(${esc(en)})</span>` : '';
+};
+
+/* ================= trial mode ================= */
+const TRIAL = {
+  LIMIT: 5,
+  KEY: 'cxr_trial_v1',
+  used: 0,
+
+  /* Trial applies only when a real backend exists but nobody is signed in.
+     With the local backend there is no account to sign in to, so a limit would
+     lock the page with no way out. */
+  active() {
+    return window.CXRStore && window.CXRStore.kind === 'firebase' && !window.CXRStore.user();
+  },
+  load() {
+    try {
+      const raw = localStorage.getItem(this.KEY);
+      const o = raw ? JSON.parse(raw) : null;
+      this.used = o && Number.isFinite(Number(o.used)) ? Math.max(0, Number(o.used)) : 0;
+    } catch (e) { /* private mode: keep the in-memory count */ }
+  },
+  save() {
+    try { localStorage.setItem(this.KEY, JSON.stringify({ used: this.used, at: new Date().toISOString() })); } catch (e) { /* private mode */ }
+  },
+  remaining() { return Math.max(0, this.LIMIT - this.used); },
+  canRun() { return this.remaining() > 0; },
+  consume() { this.used += 1; this.save(); },
+};
+
+function renderStoreBanner() {
+  const sb = $('store-banner');
+  if (!sb) return;
+  if (window.CXRStore && window.CXRStore.kind === 'local') {
+    sb.classList.remove('hidden');
+    sb.innerHTML = t('banner.localStore');
+  } else {
+    sb.classList.add('hidden');
+  }
+}
+
+function renderTrialUI() {
+  const on = TRIAL.active();
+  const banner = $('trial-banner');
+  const left = $('trial-left');
+  const wall = $('trial-wall');
+  const formNote = $('trial-form-note');
+  const marks = document.querySelectorAll('.req-mark');
+
+  banner.classList.toggle('hidden', !on);
+  formNote.classList.toggle('hidden', !on);
+  marks.forEach((m) => m.classList.toggle('hidden', on));
+  $('trial-result-note').classList.toggle('hidden', !(on && CXR.trialResult));
+
+  if (!on) {
+    left.classList.add('hidden');
+    wall.classList.add('hidden');
+    banner.textContent = '';
+    return;
+  }
+
+  const remaining = TRIAL.remaining();
+  banner.textContent = remaining > 0
+    ? t('trial.banner', { left: remaining, limit: TRIAL.LIMIT })
+    : t('trial.bannerZero');
+
+  if (remaining > 0) {
+    left.classList.remove('hidden');
+    left.textContent = t('trial.left', { left: remaining, limit: TRIAL.LIMIT });
+  } else {
+    left.classList.add('hidden');
+  }
+
+  const exhausted = remaining === 0;
+  wall.classList.toggle('hidden', !exhausted);
+  if (exhausted) $('trial-wall-body').textContent = t('trial.wallBody', { limit: TRIAL.LIMIT });
+}
 
 /* ================= model ================= */
 async function initModel() {
@@ -38,7 +130,7 @@ async function initModel() {
     if (m.ok) Object.assign(CXR.meta, await m.json());
   } catch (e) { /* optional */ }
 
-  $('foot-model').textContent = CXR.meta.model || 'CNN_Covid19_Xray_V1';
+  renderFootModel();
   renderAboutResults();
   if (CXR.placeholder) $('banner-placeholder').classList.remove('hidden');
 
@@ -58,13 +150,18 @@ async function initModel() {
   CXR.ready = true;
 }
 
+function renderFootModel() {
+  const el = $('foot-model');
+  if (el) el.textContent = t('foot.model', { model: CXR.meta.model || 'CNN_Covid19_Xray_V1' });
+}
+
 /* ================= intake form ================= */
 const REQUIRED = [
-  { id: 'p-name', err: 'e-name', test: (v) => v.trim().length >= 2, msg: 'اكتب اسم المريض (حرفان على الأقل).' },
-  { id: 'p-age', err: 'e-age', test: (v) => v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= 120, msg: 'اكتب سنًا صحيحًا بين ٠ و١٢٠.' },
-  { id: 'p-sex', err: 'e-sex', test: (v) => v === 'ذكر' || v === 'أنثى', msg: 'اختر الجنس.' },
-  { id: 'p-file', err: 'e-file', test: (v) => v.trim().length >= 1, msg: 'اكتب رقم الملف أو المرجع.' },
-  { id: 'p-date', err: 'e-date', test: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v), msg: 'اختر تاريخ الأشعة.' },
+  { id: 'p-name', err: 'e-name', test: (v) => v.trim().length >= 2, msg: 'err.name' },
+  { id: 'p-age', err: 'e-age', test: (v) => v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= 120, msg: 'err.age' },
+  { id: 'p-sex', err: 'e-sex', test: (v) => v === 'male' || v === 'female', msg: 'err.sex' },
+  { id: 'p-file', err: 'e-file', test: (v) => v.trim().length >= 1, msg: 'err.file' },
+  { id: 'p-date', err: 'e-date', test: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v), msg: 'err.date' },
 ];
 
 function validateForm(showErrors) {
@@ -74,10 +171,34 @@ function validateForm(showErrors) {
     const good = f.test(el.value);
     if (!good) ok = false;
     const errEl = $(f.err);
-    if (errEl) errEl.textContent = (!good && showErrors) ? f.msg : '';
+    if (errEl) errEl.textContent = (!good && showErrors) ? t(f.msg) : '';
     el.classList.toggle('invalid', !good && !!showErrors);
   });
   return ok;
+}
+
+/* Saved cases from before the bilingual build hold the Arabic word; accept both. */
+function sexKey(v) {
+  if (v === 'male' || v === 'ذكر') return 'form.sex.male';
+  if (v === 'female' || v === 'أنثى') return 'form.sex.female';
+  return null;
+}
+function sexLabel(v) {
+  const k = sexKey(v);
+  return k ? t(k) : (v || '—');
+}
+function sexCanonical(v) {
+  const k = sexKey(v);
+  return k === 'form.sex.male' ? 'male' : k === 'form.sex.female' ? 'female' : (v || '');
+}
+
+function clearErrors() {
+  REQUIRED.forEach((f) => {
+    const errEl = $(f.err);
+    if (errEl) errEl.textContent = '';
+    const el = $(f.id);
+    if (el) el.classList.remove('invalid');
+  });
 }
 
 function readPatient() {
@@ -103,13 +224,18 @@ function setLocked(cardId, locked, noteId, noteText) {
 }
 
 function refreshGates() {
-  const formOk = validateForm(false);
-  setLocked('card-upload', !formOk, 'lock-note', 'أكمل بيانات المريض أولًا لفتح رفع الصورة.');
+  const trialOn = TRIAL.active();
+  // In trial mode the patient fields are optional: the point is to try the model.
+  if (trialOn) clearErrors();
+  const formOk = trialOn ? true : validateForm(false);
+  setLocked('card-upload', !formOk, 'lock-note', t('form.upload.lock'));
   const hasImage = !!CXR.image;
-  setLocked('card-run', !(formOk && hasImage), 'run-lock-note', 'أكمل البيانات وارفع الصورة أولًا.');
-  $('run').disabled = !(CXR.ready && formOk && hasImage && $('consent').checked);
+  setLocked('card-run', !(formOk && hasImage), 'run-lock-note', t('form.run.lock'));
+  const trialAllows = !trialOn || TRIAL.canRun();
+  $('run').disabled = !(CXR.ready && formOk && hasImage && $('consent').checked && trialAllows);
   if (CXR.caseData && !CXR.dirty) CXR.dirty = true;
   if (CXR.caseData) updateCaseFromForm();
+  renderTrialUI();
 }
 
 function updateCaseFromForm() {
@@ -117,8 +243,8 @@ function updateCaseFromForm() {
   CXR.caseData.patient = readPatient();
   if (!CXR.nameEdited) $('fname').value = window.CXRReport.fileName(CXR.caseData);
   if (CXR.savedId) {
-    $('save-state').innerHTML = '<span class="warn">تغيّرت بيانات المريض بعد الحفظ.</span> ' +
-      '<button id="resave" class="btn btn-ghost btn-small" type="button">تحديث الحالة المحفوظة</button>';
+    $('save-state').innerHTML = `<span class="warn">${esc(t('save.changed'))}</span> ` +
+      `<button id="resave" class="btn btn-ghost btn-small" type="button">${esc(t('save.updateBtn'))}</button>`;
     const b = $('resave');
     if (b) b.addEventListener('click', resaveCase);
   }
@@ -129,22 +255,115 @@ const MAX_BYTES = 15 * 1024 * 1024;
 
 function pickFile() { $('file').click(); }
 
+/* A cheap sanity check on the uploaded image, before any inference.
+   It answers one question: can this plausibly be a chest radiograph?
+   Three things are measured on a 64x64 copy of the image:
+     - proportions: an X-ray is roughly square-ish, never a thin strip
+     - colour:      a radiograph is greyscale
+     - contrast:    a blank, all-black or all-white frame has almost none
+   Deliberately lenient: a real radiograph must always pass. It cannot tell a
+   random-noise frame from a film, and it does not try to. */
+function checkImage(img) {
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return { ok: false, reason: 'broken' };
+
+  const minSide = Math.min(w, h);
+  const maxSide = Math.max(w, h);
+  if (maxSide > 12000) return { ok: false, reason: 'huge' };
+  if (minSide / maxSide < 0.35) return { ok: false, reason: 'shape' };
+  if (minSide < 96) return { ok: false, reason: 'small' };
+
+  const S = 64;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, S, S);
+  const px = ctx.getImageData(0, 0, S, S).data;
+
+  let sum = 0, sumSq = 0, spread = 0;
+  const n = S * S;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], g = px[i + 1], b = px[i + 2];
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    sum += y;
+    sumSq += y * y;
+    spread += Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
+  }
+  const mean = sum / n;
+  const sd = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
+  const colour = spread / n;
+
+  if (colour > 12) return { ok: false, reason: 'colour', stats: { mean, sd, colour } };
+  if (sd < 10) return { ok: false, reason: 'blank', stats: { mean, sd, colour } };
+  if (mean < 10 || mean > 245) return { ok: false, reason: 'exposure', stats: { mean, sd, colour } };
+  return { ok: true, stats: { mean, sd, colour } };
+}
+
+function setUploadNote(msg) {
+  const n = $('upload-note');
+  if (!n) return;
+  if (!msg) { n.classList.add('hidden'); n.textContent = ''; return; }
+  n.textContent = msg;
+  n.classList.remove('hidden');
+}
+
 async function handleFile(file) {
   if (!file) return;
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setNote('صيغة غير مدعومة. استخدم PNG أو JPG.', true);
-  if (file.size > MAX_BYTES) return setNote('حجم الصورة أكبر من ١٥ ميجابايت.', true);
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setNote(t('err.format'), true);
+  if (file.size > MAX_BYTES) return setNote(t('err.size'), true);
 
   const dataUrl = await readAsDataURL(file);
   const img = await loadImage(dataUrl);
-  const thumb = await makeThumb(img, 480);
-  const full = await makeFullImage(img);
 
-  CXR.image = { file, dataUrl, thumb, full, width: img.naturalWidth, height: img.naturalHeight };
-  $('preview').src = dataUrl;
+  const check = checkImage(img);
+  // Diagnostics for the last upload (dimensions, verdict, measured statistics).
+  CXR.lastCheck = Object.assign({ name: file.name, type: file.type, bytes: file.size,
+    w: img.naturalWidth, h: img.naturalHeight }, check);
+  if (!check.ok) {
+    CXR.image = null;
+    $('preview-box').classList.add('hidden');
+    $('drop').classList.remove('hidden');
+    setUploadNote(t('img.reject.' + check.reason));
+    clearResult();
+    refreshGates();
+    return;
+  }
+  setUploadNote('');
+
+  // One bounded working copy for everything downstream (preview, thumbnail, the
+  // archived copy and the 150x150 model input). A huge but valid frame is
+  // decoded once, reduced here, and the full-size bitmap is then dropped.
+  const WORK_MAX = 1600;
+  let workImg = img;
+  if (Math.max(img.naturalWidth, img.naturalHeight) > WORK_MAX) {
+    const scale = WORK_MAX / Math.max(img.naturalWidth, img.naturalHeight);
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    workImg = await loadImage(c.toDataURL('image/jpeg', 0.95));
+  }
+
+  const thumb = await makeThumb(workImg, 480);
+  const full = await makeFullImage(workImg);
+
+  CXR.image = {
+    file, img: workImg, dataUrl: workImg.src, thumb, full,
+    width: img.naturalWidth, height: img.naturalHeight,
+  };
+  $('preview').src = workImg.src;
   $('preview-box').classList.remove('hidden');
   $('drop').classList.add('hidden');
-  $('file-meta').textContent =
-    `${file.name} — ${img.naturalWidth}×${img.naturalHeight} بكسل — ${(file.size / 1024 / 1024).toFixed(2)} ميجابايت`;
+  $('file-meta').textContent = t('preview.meta', {
+    name: file.name,
+    w: img.naturalWidth,
+    h: img.naturalHeight,
+    mb: (file.size / 1024 / 1024).toFixed(2),
+  });
   clearResult();
   setNote('');
   refreshGates();
@@ -204,8 +423,10 @@ function makeThumb(img, maxSide) {
 }
 
 /* ================= inference ================= */
-async function toModelInput(dataUrl) {
-  const img = await loadImage(dataUrl);
+/* Takes the already-decoded image element: re-decoding a large data URL here
+   would hold a second full-size bitmap in memory (a 12000x12000 frame is about
+   576 MB decoded), which can take the tab down on a phone. */
+async function toModelInput(img) {
   const S = 150;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
@@ -222,23 +443,28 @@ async function toModelInput(dataUrl) {
 }
 
 async function run() {
-  if (!CXR.ready || !CXR.image || !validateForm(true)) return;
+  const trialOn = TRIAL.active();
+  if (!CXR.ready || !CXR.image) return;
+  if (!trialOn && !validateForm(true)) return;
+  if (trialOn && !TRIAL.canRun()) { renderTrialUI(); return; }
+
   $('run').disabled = true;
-  $('run').textContent = 'جارٍ التحليل…';
+  $('run').textContent = t('form.run.running');
   setNote('');
 
   try {
     await new Promise((r) => setTimeout(r, 30));
-    const input = await toModelInput(CXR.image.dataUrl);
+    const input = await toModelInput(CXR.image.img || await loadImage(CXR.image.dataUrl));
     const probs = tf.tidy(() => {
-      const t = tf.tensor4d(input, [1, 150, 150, 3]);
-      const out = CXR.model.predict(t);
-      const tensor = Array.isArray(out) ? out[0] : out;
-      return Array.from(tensor.dataSync());
+      const tensor = tf.tensor4d(input, [1, 150, 150, 3]);
+      const out = CXR.model.predict(tensor);
+      const outT = Array.isArray(out) ? out[0] : out;
+      return Array.from(outT.dataSync());
     });
     CXR.probs = probs;
     CXR.savedId = null;
     CXR.dirty = false;
+    CXR.trialResult = trialOn;
     CXR.caseData = {
       patient: readPatient(),
       probs,
@@ -251,12 +477,21 @@ async function run() {
     $('report-card').classList.remove('hidden');
     CXR.nameEdited = false;
     $('fname').value = window.CXRReport.fileName(CXR.caseData);
-    saveCurrentCase();
+
+    if (trialOn) {
+      TRIAL.consume();
+      const st = $('save-state');
+      st.className = 'save-state trial';
+      st.textContent = t('trial.resultNote');
+      saveTrialCase();
+    } else {
+      saveCurrentCase();
+    }
   } catch (err) {
-    setNote('حدث خطأ أثناء التحليل: ' + (err.message || err), true);
+    setNote(t('err.run', { err: (err && err.message) || err }), true);
     console.error(err);
   } finally {
-    $('run').textContent = 'تحليل الصورة';
+    $('run').textContent = t('form.run.btn');
     refreshGates();
   }
 }
@@ -267,7 +502,7 @@ function renderResult(probs) {
   const sorted = [...probs].sort((a, b) => b - a);
   const gap = (sorted[0] - sorted[1]) * 100;
 
-  $('verdict-class').textContent = CXR_CLASSES[top].ar;
+  $('verdict-class').textContent = classLabel(top);
   $('verdict-conf').textContent = `${(probs[top] * 100).toFixed(1)}% — ${confidenceLabel(probs[top])}`;
 
   const bars = $('bars');
@@ -276,39 +511,35 @@ function renderResult(probs) {
     const li = document.createElement('li');
     if (i === top) li.className = 'top';
     li.innerHTML =
-      `<div class="bar-head"><span>${c.ar} <span class="muted small">(${c.en})</span></span>` +
+      `<div class="bar-head"><span>${esc(t(c.key))}${classSub(i)}</span>` +
       `<span>${(probs[i] * 100).toFixed(1)}%</span></div>` +
       `<div class="bar-track"><div class="bar-fill" style="width:${(probs[i] * 100).toFixed(1)}%"></div></div>`;
     bars.appendChild(li);
   });
 
-  $('interp-text').textContent = INTERP[top] +
-    ` الفارق بين أعلى احتمالين ${gap.toFixed(1)} نقطة مئوية` +
-    (gap < 15 ? ' — وهو فارق صغير، أي أن النموذج غير حاسم في هذه الصورة.' : '.');
+  $('interp-text').textContent = t('interp.' + top) + ' ' +
+    t('interp.gap', { gap: gap.toFixed(1) }) +
+    (gap < 15 ? t('interp.gapSmall') : '.');
 
   $('result-card').classList.remove('hidden');
   $('result-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-const INTERP = [
-  'النموذج أعطى أعلى احتمال للفئة الأقرب لنمط حالات كوفيد-19 في مجموعة البيانات البحثية. هذا لا يعني إصابة، فالنتيجة تحتاج تفسيرًا من طبيب مختص مع الفحص السريري والتحاليل.',
-  'النموذج أعطى أعلى احتمال لأن الصورة أقرب إلى نمط الصور الطبيعية في مجموعة البيانات. هذا لا ينفي وجود مرض، فالنموذج لا يقرأ إلا الأنماط الثلاثة التي تدرّب عليها.',
-  'النموذج أعطى أعلى احتمال للفئة الأقرب لنمط الالتهاب الرئوي الفيروسي في مجموعة البيانات. النتيجة استرشادية ولا تحدد نوع العدوى.',
-];
-
 function confidenceLabel(p) {
-  if (p >= 0.8) return 'ثقة عالية من النموذج';
-  if (p >= 0.6) return 'ثقة متوسطة من النموذج';
-  return 'ثقة منخفضة — النتيجة غير حاسمة';
+  if (p >= 0.8) return t('conf.high');
+  if (p >= 0.6) return t('conf.mid');
+  return t('conf.low');
 }
 
 function clearResult() {
   CXR.probs = null;
   CXR.caseData = null;
   CXR.savedId = null;
+  CXR.trialResult = false;
   $('result-card').classList.add('hidden');
   $('report-card').classList.add('hidden');
   $('save-state').textContent = '';
+  $('trial-result-note').classList.add('hidden');
 }
 
 function setNote(msg, isError) {
@@ -330,16 +561,72 @@ async function saveCurrentCase() {
   } catch (e) {
     st.className = 'save-state warn';
     if (String(e.message) === 'sign-in-required') {
-      st.innerHTML = 'لم تُحفظ الحالة: سجّل الدخول من أعلى الصفحة لحفظها في السجل.';
+      st.innerHTML = esc(t('save.needSignIn'));
     } else {
-      st.textContent = 'تعذّر حفظ الحالة: ' + (e.message || e);
+      st.textContent = t('save.fail', { err: (e && e.message) || e });
     }
     return;
   }
   const full = CXR.image && CXR.image.full ? CXR.image.full : null;
   const res = await writeCaseParts(id, CXR.caseData, full, CXR.image || null, false);
   CXR.dirty = false;
+  CXR.trialResult = false;
+  $('trial-result-note').classList.add('hidden');
   reportSaveOutcome(st, res);
+}
+
+/* Anonymous trial run: image + result + time into the `trial` collection, with no
+   account attached. Deliberately separate from cases / caseImages / research_cases,
+   so a trial can never appear in the doctor's records or dashboard. A failed write
+   never blocks the result already on screen; the page says so instead. */
+function cleanPatient(p) {
+  const cut = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  return {
+    name: cut(p.name, 120),
+    age: cut(p.age, 10),
+    sex: cut(p.sex, 10),
+    fileNo: cut(p.fileNo, 60),
+    note: cut(p.note, 500),
+    date: cut(p.date, 10),
+    doctor: cut(p.doctor, 120),
+  };
+}
+
+async function saveTrialCase() {
+  if (!CXR.caseData || !CXR.trialResult) return;
+  const full = CXR.image && CXR.image.full ? CXR.image.full : null;
+  const thumb = CXR.image ? CXR.image.thumb : '';
+  let image = full ? full.dataUrl : thumb;
+  let imageBytes = full ? full.bytes : (thumb ? thumb.length : 0);
+  if (image.length > 880000) { image = thumb; imageBytes = thumb ? thumb.length : 0; }
+
+  const rec = {
+    createdAt: CXR.caseData.createdAt,
+    model: CXR.caseData.model,
+    probs: CXR.caseData.probs,
+    predictedIndex: CXR.caseData.top,
+    predictedClass: classLabelEn(CXR.caseData.top),
+    patient: cleanPatient(CXR.caseData.patient || {}),
+    image,
+    imageBytes,
+    lang: window.CXRI18N.lang(),
+  };
+  try {
+    await window.CXRStore.saveTrial(rec);
+  } catch (e) {
+    console.warn('trial save failed:', e && e.message ? e.message : e);
+    const st = $('save-state');
+    const note = $('trial-result-note');
+    if (st && CXR.trialResult) {
+      st.className = 'save-state warn';
+      st.textContent = t('trial.resultNoteFail');
+    }
+    if (note && CXR.trialResult) {
+      note.classList.remove('hidden');
+      note.classList.add('trial-result-note-warn');
+      note.textContent = t('trial.resultNoteFail');
+    }
+  }
 }
 
 /* Writes the image copy and the research record for a case, then stamps the case
@@ -370,7 +657,7 @@ async function writeCaseParts(id, caseData, full, img, keepReview) {
       createdAt: caseData.createdAt,
       model: caseData.model,
       predictedIndex: caseData.top,
-      predictedClass: CXR_CLASSES[caseData.top].en,
+      predictedClass: classLabelEn(caseData.top),
       probs: caseData.probs,
       patient: caseData.patient,
       imageDoc: 'caseImages/' + id,
@@ -389,22 +676,19 @@ async function writeCaseParts(id, caseData, full, img, keepReview) {
   return { failed, bytes, maxSide, quality };
 }
 
-function partName(k) { return k === 'image' ? 'نسخة الصورة' : 'سجل البحث'; }
-function partFail(k) { return k === 'image' ? 'نسخة الصورة لم تُحفظ' : 'سجل البحث لم يُحفظ'; }
+function partFail(k) { return t(k === 'image' ? 'save.part.image' : 'save.part.research'); }
+function partName(k) { return t(k === 'image' ? 'save.part.image' : 'save.part.research'); }
 
 function reportSaveOutcome(st, res) {
   const local = window.CXRStore.kind === 'local';
   if (!res.failed.length) {
     st.className = 'save-state ok';
-    st.textContent = (local
-      ? 'تم حفظ الحالة على هذا المتصفح فقط (قاعدة البيانات غير مربوطة بعد).'
-      : 'تم حفظ الحالة في سجل الحالات.')
-      + (res.bytes ? ` النسخة المضغوطة المحفوظة: ${Math.round(res.bytes / 1024)} كيلوبايت (${res.maxSide} بكسل، جودة ${res.quality}).` : '');
+    st.textContent = (local ? t('save.okLocal') : t('save.ok'))
+      + (res.bytes ? t('save.size', { kb: Math.round(res.bytes / 1024), px: res.maxSide, q: res.quality }) : '');
     return;
   }
   st.className = 'save-state warn';
-  st.textContent = 'حُفظت بيانات الحالة، لكن الحفظ لم يكتمل: ' + res.failed.map(partFail).join('، ')
-    + '. الحالة تظهر في السجل بعلامة «حفظ ناقص»، وداخلها زر «إكمال الحفظ».';
+  st.textContent = t('save.incomplete', { parts: res.failed.map(partFail).join('، ') });
 }
 
 async function resaveCase() {
@@ -413,10 +697,10 @@ async function resaveCase() {
     await window.CXRStore.updateCase(CXR.savedId, CXR.caseData);
     CXR.dirty = false;
     $('save-state').className = 'save-state ok';
-    $('save-state').textContent = 'تم تحديث الحالة المحفوظة.';
+    $('save-state').textContent = t('save.updated');
   } catch (e) {
     $('save-state').className = 'save-state warn';
-    $('save-state').textContent = 'تعذّر التحديث: ' + (e.message || e);
+    $('save-state').textContent = t('save.updateFail', { err: (e && e.message) || e });
   }
 }
 
@@ -448,13 +732,13 @@ async function loadRecords() {
     return;
   }
   $('records-auth-note').classList.add('hidden');
-  status.textContent = 'جارٍ التحميل…';
+  status.textContent = t('records.loading');
   try {
     CXR.records = await window.CXRStore.listCases();
     renderRecords();
-    status.textContent = CXR.records.length ? `${CXR.records.length} حالة محفوظة` : 'لا توجد حالات محفوظة بعد.';
+    status.textContent = CXR.records.length ? tn('records.count', CXR.records.length) : t('records.none');
   } catch (e) {
-    status.textContent = 'تعذّر تحميل الحالات: ' + (e.message || e);
+    status.textContent = t('records.loadFail', { err: (e && e.message) || e });
   }
 }
 
@@ -469,21 +753,25 @@ function renderRecords() {
   });
 
   if (!rows.length) {
-    list.innerHTML = `<li class="rec-empty">${CXR.records.length ? 'لا نتائج مطابقة للبحث.' : 'لا توجد حالات محفوظة بعد.'}</li>`;
+    list.innerHTML = `<li class="rec-empty">${esc(CXR.records.length ? t('records.noMatch') : t('records.none'))}</li>`;
     return;
   }
 
   rows.forEach((c) => {
     const p = c.patient || {};
-    const top = (c.top != null) ? c.top : (c.probs || []).indexOf(Math.max(...(c.probs || [0])));
+    const probs = c.probs || [0];
+    const top = (c.top != null) ? c.top : probs.indexOf(Math.max(...probs));
+    const badge = c.storeStatus === 'incomplete'
+      ? ` <span class="rec-badge-warn">${esc(t('records.badge', { parts: (c.missingParts || []).map(partName).join(' / ') || t('records.badgeParts') }))}</span>`
+      : '';
     const li = document.createElement('li');
     li.className = 'rec-item';
     li.innerHTML = `
       <div class="rec-main">
-        <p class="rec-name">${esc(p.name || 'بدون اسم')} <span class="muted small">· ملف ${esc(p.fileNo || '—')}</span>${c.storeStatus === 'incomplete' ? ` <span class="rec-badge-warn">حفظ ناقص: ${(c.missingParts || []).map(partName).join(' و ') || 'أجزاء ناقصة'}</span>` : ''}</p>
-        <p class="muted small">${esc(formatDate(p.date))} · ${esc(CXR_CLASSES[top] ? CXR_CLASSES[top].ar : '—')} ${((c.probs && c.probs[top]) || 0 * 100).toFixed ? (c.probs[top] * 100).toFixed(1) : ''}% · حُفظت ${esc(formatDateTime(c.createdAt))}</p>
+        <p class="rec-name">${esc(p.name || t('records.nameEmpty'))} <span class="muted small">· ${esc(t('records.fileShort', { no: p.fileNo || '—' }))}</span>${badge}</p>
+        <p class="muted small">${esc(formatDate(p.date))} · ${esc(classLabel(top))} ${((probs[top] || 0) * 100).toFixed(1)}% · ${esc(t('records.savedAt', { when: formatDateTime(c.createdAt) }))}</p>
       </div>
-      <button class="btn btn-ghost btn-small" type="button">فتح</button>`;
+      <button class="btn btn-ghost btn-small" type="button">${esc(t('records.open'))}</button>`;
     li.querySelector('button').addEventListener('click', () => openCase(c.id));
     list.appendChild(li);
   });
@@ -496,17 +784,17 @@ async function completeCase(id) {
   const st = $('rec-complete-state');
   const btn = $('rec-complete');
   if (btn) btn.disabled = true;
-  if (st) st.textContent = 'جارٍ المحاولة…';
+  if (st) st.textContent = t('records.completeRunning');
   const Store = window.CXRStore;
   let c;
   try {
     c = await Store.getCase(id);
   } catch (e) {
-    if (st) st.textContent = 'تعذّر: ' + (e.message || e);
+    if (st) st.textContent = t('records.completeFail', { err: (e && e.message) || e });
     if (btn) btn.disabled = false;
     return;
   }
-  if (!c) { if (st) st.textContent = 'الحالة غير موجودة.'; return; }
+  if (!c) { if (st) st.textContent = t('records.notFound'); return; }
 
   const imgDoc = await Store.get('caseImages', id).catch(() => null);
   let full = null, img = null;
@@ -517,11 +805,11 @@ async function completeCase(id) {
   const res = await writeCaseParts(id, c, full, img, !!research);
 
   if (!res.failed.length) {
-    if (st) st.textContent = 'اكتمل الحفظ الآن.';
+    if (st) st.textContent = t('records.completeDone');
   } else if (res.failed.indexOf('image') >= 0 && !full && !imgDoc) {
-    if (st) st.textContent = 'باقٍ: نسخة الصورة. لم تعد في هذا المتصفح بعد إعادة التحميل، فالحالة تحتفظ بالصورة المصغّرة فقط. احذف الحالة وأعد حفظها من الصورة الأصلية لو أردت النسخة الكاملة.';
+    if (st) st.textContent = t('records.completeImageGone');
   } else {
-    if (st) st.textContent = 'لم يكتمل بعد: ' + res.failed.map(partName).join(' و ') + '.';
+    if (st) st.textContent = t('records.completeStill', { parts: res.failed.map(partName).join(' / ') });
   }
   if (btn) btn.disabled = false;
   const done = !res.failed.length;
@@ -532,7 +820,7 @@ async function completeCase(id) {
     if (host) {
       const note = document.createElement('div');
       note.className = 'complete-note';
-      note.textContent = 'اكتمل الحفظ الآن: بيانات الحالة ونسخة الصورة وسجل البحث محفوظة.';
+      note.textContent = t('records.completeDone');
       const head = host.querySelector('.rec-detail-head');
       if (head && head.nextSibling) host.insertBefore(note, head.nextSibling);
       else host.insertBefore(note, host.firstChild);
@@ -542,16 +830,16 @@ async function completeCase(id) {
 
 async function openCase(id) {
   const detail = $('rec-detail');
-  detail.innerHTML = 'جارٍ التحميل…';
+  detail.innerHTML = t('records.loading');
   detail.classList.remove('hidden');
   let c;
   try {
     c = await window.CXRStore.getCase(id);
   } catch (e) {
-    detail.textContent = 'تعذّر فتح الحالة: ' + (e.message || e);
+    detail.textContent = t('records.openFail', { err: (e && e.message) || e });
     return;
   }
-  if (!c) { detail.textContent = 'الحالة غير موجودة.'; return; }
+  if (!c) { detail.textContent = t('records.notFound'); return; }
 
   let research = null;
   let imgDoc = null;
@@ -565,74 +853,78 @@ async function openCase(id) {
   const top = (c.top != null) ? c.top : probs.indexOf(Math.max(...probs));
   const bars = CXR_CLASSES.map((cls, i) =>
     `<li class="${i === top ? 'top' : ''}">
-       <div class="bar-head"><span>${cls.ar}</span><span>${(probs[i] * 100).toFixed(1)}%</span></div>
+       <div class="bar-head"><span>${esc(t(cls.key))}${classSub(i)}</span><span>${(probs[i] * 100).toFixed(1)}%</span></div>
        <div class="bar-track"><div class="bar-fill" style="width:${(probs[i] * 100).toFixed(1)}%"></div></div>
      </li>`).join('');
 
+  const missing = (c.missingParts || []).map((k) => k === 'image' ? t('save.part.image') : t('save.part.research')).join('، ');
+
   detail.innerHTML = `
     <div class="rec-detail-head">
-      <h3>${esc(p.name || 'بدون اسم')}</h3>
-      <button id="rec-close" class="btn btn-ghost btn-small" type="button">إغلاق</button>
+      <h3>${esc(p.name || t('records.nameEmpty'))}</h3>
+      <button id="rec-close" class="btn btn-ghost btn-small" type="button">${esc(t('records.close'))}</button>
     </div>
     ${c.storeStatus === 'incomplete' ? `<div class="incomplete-note">
-      <strong>حفظ ناقص.</strong> بيانات الحالة والنتيجة محفوظتان، لكن ${(c.missingParts || []).map(k => k === 'image' ? 'نسخة الصورة لم تُحفظ' : 'سجل البحث لم يُحفظ').join('، ') || 'جزءًا من الملف لم يُحفظ'}. هذا الملف لا يصلح للأرشفة أو الإحصاء حتى يكتمل.
+      <strong>${esc(t('records.incompleteTitle'))}</strong> ${esc(t('records.incompleteBody', { parts: missing || t('records.incompleteParts') }))}
       <div class="incomplete-actions">
-        <button id="rec-complete" class="btn btn-secondary btn-small" type="button">إكمال الحفظ</button>
+        <button id="rec-complete" class="btn btn-secondary btn-small" type="button">${esc(t('records.completeBtn'))}</button>
         <span id="rec-complete-state" class="muted small"></span>
       </div>
     </div>` : ''}
     <div class="rec-detail-body">
-      ${c.imageThumb ? `<img class="rec-thumb" src="${c.imageThumb}" alt="صورة الأشعة المحفوظة">` : ''}
+      ${c.imageThumb ? `<img class="rec-thumb" src="${c.imageThumb}" alt="${esc(t('preview.alt'))}">` : ''}
       <div class="rec-fields">
-        <p><span>السن:</span> ${esc(p.age || '—')} · <span>الجنس:</span> ${esc(p.sex || '—')}</p>
-        <p><span>رقم الملف:</span> ${esc(p.fileNo || '—')}</p>
-        <p><span>تاريخ الأشعة:</span> ${esc(formatDate(p.date))}</p>
-        <p><span>الطبيب:</span> ${esc(p.doctor || '—')}</p>
-        ${p.note ? `<p><span>الشكوى:</span> ${esc(p.note)}</p>` : ''}
-        <p class="muted small">حُفظت في ${esc(formatDateTime(c.createdAt))} · النموذج: ${esc(c.model || '—')}</p>
+        <p><span>${esc(t('records.age'))}:</span> ${esc(p.age || '—')} · <span>${esc(t('records.sex'))}:</span> ${esc(sexLabel(p.sex))}</p>
+        <p><span>${esc(t('records.fileNo'))}:</span> ${esc(p.fileNo || '—')}</p>
+        <p><span>${esc(t('records.date'))}:</span> ${esc(formatDate(p.date))}</p>
+        <p><span>${esc(t('records.doctor'))}:</span> ${esc(p.doctor || '—')}</p>
+        ${p.note ? `<p><span>${esc(t('records.complaint'))}:</span> ${esc(p.note)}</p>` : ''}
+        <p class="muted small">${esc(t('records.savedOn', { when: formatDateTime(c.createdAt) }))} · ${esc(c.model || '—')}</p>
       </div>
     </div>
-    <p class="verdict-inline">الفئة الأعلى احتمالًا: <strong>${esc(CXR_CLASSES[top] ? CXR_CLASSES[top].ar : '—')}</strong> — ${(probs[top] * 100).toFixed(1)}%</p>
+    <p class="verdict-inline">${esc(t('records.verdictInline'))} <strong>${esc(classLabel(top))}</strong> — ${(probs[top] * 100).toFixed(1)}%</p>
     <ul class="bars">${bars}</ul>
     <div class="review-box">
-      <h3>مراجعة الطبيب</h3>
-      <p class="muted small">هذه المراجعة هي اللي بتبني أرقام لوحة المتابعة، وبتدخل في ملف البحث.</p>
+      <h3>${esc(t('review.title'))}</h3>
+      <p class="muted small">${esc(t('review.note'))}</p>
       <div class="review-row">
-        <label>تقييم النتيجة
+        <label>${esc(t('review.verdictLabel'))}
           <select id="rev-verdict">
-            <option value="">— لم تُراجَع بعد —</option>
-            <option value="correct">صح</option>
-            <option value="incorrect">خطأ</option>
-            <option value="unclear">غير محدد</option>
+            <option value="">${esc(t('review.verdictNone'))}</option>
+            <option value="correct">${esc(t('review.correct'))}</option>
+            <option value="incorrect">${esc(t('review.incorrect'))}</option>
+            <option value="unclear">${esc(t('review.unclear'))}</option>
           </select>
         </label>
-        <label>الفئة الصحيحة (لو النتيجة خطأ)
+        <label>${esc(t('review.classLabel'))}
           <select id="rev-class">
             <option value="">—</option>
-            <option value="COVID-19">كوفيد-19 (COVID-19)</option>
-            <option value="Normal">طبيعي (Normal)</option>
-            <option value="Viral Pneumonia">التهاب رئوي فيروسي (Viral Pneumonia)</option>
+            <option value="COVID-19">${esc(t('cls.covid'))} (COVID-19)</option>
+            <option value="Normal">${esc(t('cls.normal'))} (Normal)</option>
+            <option value="Viral Pneumonia">${esc(t('cls.pneumonia'))} (Viral Pneumonia)</option>
           </select>
         </label>
       </div>
-      <label class="full">ملاحظة المراجعة
-        <textarea id="rev-note" rows="2" placeholder="اختياري"></textarea>
+      <label class="full">${esc(t('review.noteLabel'))}
+        <textarea id="rev-note" rows="2" placeholder="${esc(t('review.notePh'))}"></textarea>
       </label>
       <div class="review-actions">
-        <button id="rev-save" class="btn btn-primary btn-small" type="button">حفظ المراجعة</button>
+        <button id="rev-save" class="btn btn-primary btn-small" type="button">${esc(t('review.save'))}</button>
         <span id="rev-state" class="muted small"></span>
       </div>
     </div>
 
-    <p class="muted small">${imgDoc ? `النسخة المحفوظة من الصورة: ${Math.round((imgDoc.bytes || 0) / 1024)} كيلوبايت (${imgDoc.maxSide || '—'} بكسل، جودة ${imgDoc.quality || '—'})` : 'لا توجد نسخة صورة محفوظة لهذه الحالة.'}</p>
+    <p class="muted small">${imgDoc
+      ? esc(t('records.imageSaved', { kb: Math.round((imgDoc.bytes || 0) / 1024), px: imgDoc.maxSide || '—', q: imgDoc.quality || '—' }))
+      : esc(t('records.imageNone'))}</p>
 
-    <label class="fname-row" for="rec-fname">اسم الملف
+    <label class="fname-row" for="rec-fname">${esc(t('report.fname'))}
       <input id="rec-fname" type="text" autocomplete="off" spellcheck="false" dir="auto" value="${esc(window.CXRReport.fileName(c))}">
     </label>
     <div class="report-actions">
-      <button id="rec-word" class="btn btn-primary" type="button">تحميل Word (.docx)</button>
-      <button id="rec-pdf" class="btn btn-secondary" type="button">PDF (طباعة / حفظ كـ PDF)</button>
-      <button id="rec-del" class="btn btn-ghost btn-small" type="button">حذف الحالة</button>
+      <button id="rec-word" class="btn btn-primary" type="button">${esc(t('report.dlWord'))}</button>
+      <button id="rec-pdf" class="btn btn-secondary" type="button">${esc(t('report.dlPdf'))}</button>
+      <button id="rec-del" class="btn btn-ghost btn-small" type="button">${esc(t('records.deleteBtn'))}</button>
     </div>
   `;
 
@@ -641,7 +933,7 @@ async function openCase(id) {
   $('rev-verdict').value = rv ? rv.verdict : '';
   $('rev-class').value = rv && rv.confirmedClass ? rv.confirmedClass : '';
   $('rev-note').value = rv && rv.note ? rv.note : '';
-  if (rv) $('rev-state').textContent = 'آخر مراجعة: ' + formatDateTime(rv.reviewedAt);
+  if (rv) $('rev-state').textContent = t('review.lastReview', { when: formatDateTime(rv.reviewedAt) });
 
   const completeBtn = $('rec-complete');
   if (completeBtn) completeBtn.addEventListener('click', () => completeCase(id));
@@ -651,11 +943,11 @@ async function openCase(id) {
     const confirmedClass = $('rev-class').value;
     const note = $('rev-note').value.trim();
     const state = $('rev-state');
-    if (!verdict) { state.textContent = 'اختر تقييمًا أولًا.'; return; }
-    if (verdict === 'incorrect' && !confirmedClass) { state.textContent = 'اختر الفئة الصحيحة.'; return; }
+    if (!verdict) { state.textContent = t('review.chooseFirst'); return; }
+    if (verdict === 'incorrect' && !confirmedClass) { state.textContent = t('review.chooseClass'); return; }
     const review = {
       verdict,
-      confirmedClass: verdict === 'correct' ? CXR_CLASSES[top].en : (confirmedClass || ''),
+      confirmedClass: verdict === 'correct' ? classLabelEn(top) : (confirmedClass || ''),
       note,
       reviewedAt: new Date().toISOString(),
     };
@@ -668,7 +960,7 @@ async function openCase(id) {
           createdAt: c.createdAt,
           model: c.model,
           predictedIndex: top,
-          predictedClass: CXR_CLASSES[top].en,
+          predictedClass: classLabelEn(top),
           probs,
           patient: p,
           imageDoc: 'caseImages/' + id,
@@ -678,9 +970,9 @@ async function openCase(id) {
       }
       research = research || { review };
       research.review = review;
-      state.textContent = 'تم حفظ المراجعة ' + formatDateTime(review.reviewedAt);
+      state.textContent = t('review.saved', { when: formatDateTime(review.reviewedAt) });
     } catch (e) {
-      state.textContent = 'تعذّر الحفظ: ' + (e.message || e);
+      state.textContent = t('review.fail', { err: (e && e.message) || e });
     }
   });
 
@@ -688,19 +980,18 @@ async function openCase(id) {
   $('rec-word').addEventListener('click', () => window.CXRReport.exportWord(c, $('rec-fname').value));
   $('rec-pdf').addEventListener('click', () => window.CXRReport.printReport(c, $('rec-fname').value));
   $('rec-del').addEventListener('click', async () => {
-    if (!confirm('حذف هذه الحالة نهائيًا؟')) return;
+    if (!confirm(t('records.deleteConfirm'))) return;
     try {
       await window.CXRStore.deleteCase(id);
       detail.classList.add('hidden');
       loadRecords();
-    } catch (e) { alert('تعذّر الحذف: ' + (e.message || e)); }
+    } catch (e) { alert(t('records.deleteFail', { err: (e && e.message) || e })); }
   });
   detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 /* ================= dashboard ================= */
 const CLASS_EN = ['COVID-19', 'Normal', 'Viral Pneumonia'];
-const CLASS_AR = ['كوفيد-19', 'طبيعي', 'التهاب رئوي فيروسي'];
 
 function effectiveDoctorLabel(rec) {
   const r = rec.review;
@@ -751,18 +1042,18 @@ async function loadDashboard() {
   const cards = $('dash-cards');
   const body = $('dash-body');
   if (window.CXRStore.kind === 'firebase' && !window.CXRStore.user()) {
-    status.textContent = 'سجّل الدخول لعرض الأرقام.';
+    status.textContent = t('dash.signIn');
     cards.innerHTML = '';
     body.innerHTML = '';
     return;
   }
-  status.textContent = 'جارٍ الحساب…';
+  status.textContent = t('dash.loading');
   try {
     const rows = await window.CXRStore.listResearch();
     renderDashboard(rows);
-    status.textContent = rows.length ? `${rows.length} حالة في ملف البحث` : 'لا توجد حالات في ملف البحث بعد.';
+    status.textContent = rows.length ? tn('dash.rows', rows.length) : t('dash.none');
   } catch (e) {
-    status.textContent = 'تعذّر تحميل الأرقام: ' + (e.message || e);
+    status.textContent = t('dash.fail', { err: (e && e.message) || e });
   }
 }
 
@@ -774,27 +1065,27 @@ function renderAboutResults() {
   if (typeof acc !== 'number' || !per) { box.classList.add('hidden'); return; }
 
   const cls = [
-    ['Covid-19', 'كوفيد-19'],
-    ['Normal', 'طبيعي'],
-    ['Pneumonia', 'التهاب رئوي فيروسي'],
+    ['Covid-19', 'cls.covid'],
+    ['Normal', 'cls.normal'],
+    ['Pneumonia', 'cls.pneumonia'],
   ];
-  const rows = cls.map(([en, ar]) => {
+  const recalls = cls.map(([en]) => (per[en] || {}).recall ?? 1);
+  const minRecall = Math.min(...recalls);
+  const rows = cls.map(([en, key]) => {
     const r = per[en] || {};
-    const weakest = (typeof r.recall === 'number' && r.recall === Math.min(...cls.map(([e]) => (per[e] || {}).recall ?? 1)));
+    const weakest = (typeof r.recall === 'number' && r.recall === minRecall);
     return `<tr class="${weakest ? 'weak' : ''}">
-      <td>${ar} <span class="muted small">(${en})</span></td>
+      <td>${esc(t(key))} <span class="muted small">(${en})</span></td>
       <td class="tnum">${(r.precision ?? 0).toFixed(3)}</td>
-      <td class="tnum">${(r.recall ?? 0).toFixed(3)}${weakest ? ' <span class="weak-tag">الأضعف</span>' : ''}</td>
+      <td class="tnum">${(r.recall ?? 0).toFixed(3)}${weakest ? ` <span class="weak-tag">${esc(t('about.weakest'))}</span>` : ''}</td>
       <td class="tnum">${(r.f1 ?? 0).toFixed(3)}</td>
       <td class="tnum">${r.support ?? '—'}</td>
     </tr>`;
   }).join('');
 
-  $('about-headline').textContent =
-    `دقة ${(acc * 100).toFixed(2)}٪ · ماكرو-F1 ${f1.toFixed(3)} — على تقسيم عشوائي طبقي (٨٠٪ تدريب / ٢٠٪ اختبار) من نفس هذه المجموعة.`;
+  $('about-headline').textContent = t('about.headline', { acc: (acc * 100).toFixed(2), f1: f1.toFixed(3) });
   $('about-metrics-body').innerHTML = rows;
-  $('about-caveat').textContent =
-    'هذه الأرقام ليست تحققًا سريريًا: التقسيم عشوائي، فصور من نفس المصادر (بل ومن نفس المرضى أحيانًا) تقع في التدريب والاختبار معًا، ولذلك فالدقة أعلى من أداء النموذج على صور جديدة من مستشفى آخر. الأرقام مأخوذة من metrics.json بعد تشغيل دفتر Kaggle.';
+  $('about-caveat').textContent = t('about.caveat');
   box.classList.remove('hidden');
 }
 
@@ -804,78 +1095,80 @@ function renderDashboard(rows) {
   const st = computeStats(rows);
   const cards = $('dash-cards');
   cards.innerHTML = `
-    <div class="stat-card"><span class="stat-num">${st.total}</span><span class="stat-label">إجمالي الحالات</span></div>
-    <div class="stat-card"><span class="stat-num">${st.reviewed}</span><span class="stat-label">حالات مُراجَعة</span></div>
-    <div class="stat-card"><span class="stat-num">${st.reviewed ? pctText(st.agreement) : '—'}</span><span class="stat-label">${st.reviewed ? `اتفاق الموديل مع الطبيب${st.decided ? ` (${st.decided} حالة محسومة)` : ''}` : 'لا توجد حالات مُراجَعة بعد'}</span></div>
-    <div class="stat-card"><span class="stat-num">${pctText(st.avgConf)}</span><span class="stat-label">متوسط ثقة الموديل</span></div>
-    <div class="stat-card"><span class="stat-num">${st.reviewed ? pctText(st.avgConfReviewed) : '—'}</span><span class="stat-label">متوسط الثقة في الحالات المُراجَعة</span></div>
+    <div class="stat-card"><span class="stat-num">${st.total}</span><span class="stat-label">${esc(t('dash.total'))}</span></div>
+    <div class="stat-card"><span class="stat-num">${st.reviewed}</span><span class="stat-label">${esc(t('dash.reviewed'))}</span></div>
+    <div class="stat-card"><span class="stat-num">${st.reviewed ? pctText(st.agreement) : '—'}</span><span class="stat-label">${esc(st.reviewed ? (st.decided ? t('dash.agreementWith', { n: st.decided }) : t('dash.agreement')) : t('dash.noReviewed'))}</span></div>
+    <div class="stat-card"><span class="stat-num">${pctText(st.avgConf)}</span><span class="stat-label">${esc(t('dash.avgConf'))}</span></div>
+    <div class="stat-card"><span class="stat-num">${st.reviewed ? pctText(st.avgConfReviewed) : '—'}</span><span class="stat-label">${esc(t('dash.avgConfReviewed'))}</span></div>
   `;
 
   const perClassRows = st.perClass.map((c) => `
     <tr>
-      <td>${CLASS_AR[CLASS_EN.indexOf(c.cls)]} <span class="muted small">(${c.cls})</span></td>
+      <td>${esc(classLabel(CLASS_EN.indexOf(c.cls)))}${classSub(CLASS_EN.indexOf(c.cls))}</td>
       <td class="tnum">${c.reviewed}</td>
       <td class="tnum">${c.correct}</td>
       <td class="tnum">${pctText(c.acc)}</td>
     </tr>`).join('');
 
-  const head = CLASS_AR.map((a, i) => `<th>${a}<br><span class="muted small">${CLASS_EN[i]}</span></th>`).join('');
+  const head = CXR_CLASSES.map((c, i) => `<th>${esc(t(c.key))}${c.en !== t(c.key) ? `<br><span class="muted small">${esc(c.en)}</span>` : ''}</th>`).join('');
   const matrixRows = st.matrix.map((row, i) => `
     <tr>
-      <th>${CLASS_AR[i]}<br><span class="muted small">${CLASS_EN[i]}</span></th>
+      <th>${esc(t(CXR_CLASSES[i].key))}${CXR_CLASSES[i].en !== t(CXR_CLASSES[i].key) ? `<br><span class="muted small">${esc(CXR_CLASSES[i].en)}</span>` : ''}</th>
       ${row.map((v) => `<td class="mx${v ? '' : ' zero'}">${v || '·'}</td>`).join('')}
     </tr>`).join('');
 
   const months = Object.keys(st.months).sort();
   const maxM = Math.max(1, ...months.map((m) => st.months[m].total));
-  const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const locale = window.CXRI18N.lang() === 'ar' ? 'ar-EG' : 'en-GB';
   const monthName = (key) => {
     const parts = String(key).split('-');
-    const mi = parseInt(parts[1], 10) - 1;
-    return (AR_MONTHS[mi] || key) + ' ' + parts[0];
+    const d = new Date(Number(parts[0]), parseInt(parts[1], 10) - 1, 1);
+    let name = key;
+    try { name = d.toLocaleDateString(locale, { month: 'long' }); } catch (e) { /* fallback */ }
+    return name + ' ' + parts[0];
   };
   const monthRows = months.map((m) => {
     const d = st.months[m];
     return `<li>
-      <span class="m-label">${monthName(m)}</span>
-      <span class="m-bar" title="${d.total} حالة"><i style="width:${(d.total / maxM) * 100}%"></i></span>
-      <span class="m-val">${d.total} <span class="muted small">حالة (${d.reviewed} مُراجَعة)</span></span>
+      <span class="m-label">${esc(monthName(m))}</span>
+      <span class="m-bar" title="${esc(tn('dash.monthCount', d.total, { r: d.reviewed }))}"><i style="width:${(d.total / maxM) * 100}%"></i></span>
+      <span class="m-val">${esc(tn('dash.monthCount', d.total, { r: d.reviewed }))}</span>
     </li>`;
   }).join('');
   const monthAxis = months.length ? `
     <div class="m-axis">
       <span class="m-axis-side">${maxM}</span>
-      <span class="m-axis-title">عدد الحالات في الشهر</span>
+      <span class="m-axis-title">${esc(t('dash.monthAxis'))}</span>
       <span class="m-axis-side">0</span>
     </div>` : '';
 
   $('dash-body').innerHTML = `
     <div class="dash-grid">
       <div class="dash-block">
-        <h3>دقة الموديل لكل فئة (حسب الفئة التي توقّعها الموديل، على الحالات المُراجَعة)</h3>
+        <h3>${esc(t('dash.perClassH'))}</h3>
         <table class="stat-table">
-          <thead><tr><th>الفئة</th><th class="tnum">رُوجعت</th><th class="tnum">صحيحة</th><th class="tnum">الدقة</th></tr></thead>
+          <thead><tr><th>${esc(t('dash.classCol'))}</th><th class="tnum">${esc(t('dash.reviewedCol'))}</th><th class="tnum">${esc(t('dash.correctCol'))}</th><th class="tnum">${esc(t('dash.accCol'))}</th></tr></thead>
           <tbody>${perClassRows}</tbody>
         </table>
       </div>
 
       <div class="dash-block">
-        <h3>مصفوفة الالتباس: الموديل × الطبيب</h3>
+        <h3>${esc(t('dash.matrixH'))}</h3>
         <table class="stat-table matrix">
-          <thead><tr><th class="corner">الموديل / الطبيب</th>${head}</tr></thead>
+          <thead><tr><th class="corner">${esc(t('dash.matrixCorner'))}</th>${head}</tr></thead>
           <tbody>${matrixRows}</tbody>
         </table>
-        <p class="muted small">الصفوف: ما توقعه الموديل. الأعمدة: ما أكده الطبيب. «غير محدد» مستبعدة من المصفوفة.</p>
+        <p class="muted small">${esc(t('dash.matrixNote'))}</p>
       </div>
     </div>
 
     <div class="dash-block">
-      <h3>التوزيع الشهري للحالات</h3>
+      <h3>${esc(t('dash.monthH'))}</h3>
       ${monthAxis}
-      <ul class="month-list">${monthRows || '<li class="muted small">لا بيانات بعد.</li>'}</ul>
+      <ul class="month-list">${monthRows || `<li class="muted small">${esc(t('dash.noData'))}</li>`}</ul>
     </div>
 
-    <p class="dash-note">هذه الأرقام محسوبة على الحالات التي راجعها الطبيب فقط (${st.reviewed} من ${st.total}). ليست نسبة دقة رسمية للموديل.</p>
+    <p class="dash-note">${esc(t('dash.footnote', { reviewed: st.reviewed, total: st.total }))}</p>
   `;
 }
 
@@ -903,7 +1196,7 @@ function exportRow(r) {
     exam_date: p.date || '',
     patient_name: p.name || '',
     patient_age: p.age || '',
-    patient_sex: p.sex || '',
+    patient_sex: sexCanonical(p.sex),
     file_no: p.fileNo || '',
     doctor: p.doctor || '',
     clinical_note: p.note || '',
@@ -930,7 +1223,7 @@ function csvCell(v) {
 async function exportResearch(kind) {
   const btn = kind === 'csv' ? $('export-csv') : $('export-json');
   const label = btn.textContent;
-  btn.disabled = true; btn.textContent = 'جارٍ التجهيز…';
+  btn.disabled = true; btn.textContent = t('export.preparing');
   try {
     const rows = await window.CXRStore.listResearch();
     const data = rows.map(exportRow);
@@ -945,7 +1238,7 @@ async function exportResearch(kind) {
       downloadBlob(new Blob([json], { type: 'application/json;charset=utf-8' }), `covid-research-${stamp}.json`);
     }
   } catch (e) {
-    alert('تعذّر التصدير: ' + (e.message || e));
+    alert(t('export.fail', { err: (e && e.message) || e }));
   } finally {
     btn.disabled = false; btn.textContent = label;
   }
@@ -964,20 +1257,32 @@ function renderAuth(user) {
   const state = $('auth-state');
   const btn = $('auth-btn');
   if (window.CXRStore.kind === 'local') {
-    state.textContent = 'تخزين محلي (قاعدة البيانات غير مربوطة)';
+    state.textContent = t('auth.local');
     btn.classList.add('hidden');
+    renderTrialUI();
     return;
   }
   if (user) {
-    state.textContent = user.email || 'مسجّل الدخول';
-    btn.textContent = 'تسجيل الخروج';
+    state.textContent = user.email || t('auth.signedOut');
+    btn.textContent = t('auth.signOut');
     btn.onclick = async () => { await window.CXRStore.signOut(); };
+    // A trial result on screen is still unsaved: offer it now that saving works.
+    if (CXR.caseData && !CXR.savedId && CXR.trialResult) {
+      const st = $('save-state');
+      st.className = 'save-state warn';
+      st.innerHTML = esc(t('trial.saveOffer')) + ' ' +
+        `<button id="save-trial" class="btn btn-ghost btn-small" type="button">${esc(t('trial.saveOfferBtn'))}</button>`;
+      const b = $('save-trial');
+      if (b) b.addEventListener('click', () => { saveCurrentCase(); });
+    }
   } else {
-    state.textContent = 'غير مسجّل الدخول';
-    btn.textContent = 'تسجيل الدخول';
+    state.textContent = t('auth.signedOut');
+    btn.textContent = t('auth.signIn');
     btn.onclick = openAuthDialog;
   }
   $('records-auth-note').classList.toggle('hidden', !!user);
+  renderTrialUI();
+  refreshGates();
 }
 
 function openAuthDialog() {
@@ -988,14 +1293,14 @@ function openAuthDialog() {
     dlg.className = 'modal';
     dlg.innerHTML = `
       <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-        <h3 id="auth-title">تسجيل الدخول</h3>
-        <p class="muted small">حساب واحد للطبيب. تُحفظ الحالات في سجله على سيرفرات Google.</p>
-        <label>البريد الإلكتروني<input id="auth-email" type="email" autocomplete="username"></label>
-        <label>كلمة المرور<input id="auth-pass" type="password" autocomplete="current-password"></label>
+        <h3 id="auth-title"></h3>
+        <p class="muted small" id="auth-note"></p>
+        <label><span id="auth-email-label"></span><input id="auth-email" type="email" autocomplete="username"></label>
+        <label><span id="auth-pass-label"></span><input id="auth-pass" type="password" autocomplete="current-password"></label>
         <p id="auth-err" class="err"></p>
         <div class="modal-actions">
-          <button id="auth-cancel" class="btn btn-ghost" type="button">إلغاء</button>
-          <button id="auth-go" class="btn btn-primary" type="button">دخول</button>
+          <button id="auth-cancel" class="btn btn-ghost" type="button"></button>
+          <button id="auth-go" class="btn btn-primary" type="button"></button>
         </div>
       </div>`;
     document.body.appendChild(dlg);
@@ -1003,6 +1308,12 @@ function openAuthDialog() {
     dlg.querySelector('#auth-go').addEventListener('click', doSignIn);
     dlg.querySelector('#auth-pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSignIn(); });
   }
+  $('auth-title').textContent = t('auth.dialogTitle');
+  $('auth-note').textContent = t('auth.dialogNote');
+  $('auth-email-label').textContent = t('auth.email');
+  $('auth-pass-label').textContent = t('auth.password');
+  $('auth-cancel').textContent = t('auth.cancel');
+  $('auth-go').textContent = t('auth.enter');
   dlg.classList.add('open');
   setTimeout(() => { const e = document.getElementById('auth-email'); if (e) e.focus(); }, 30);
 }
@@ -1012,14 +1323,14 @@ async function doSignIn() {
   const pass = $('auth-pass').value;
   const err = $('auth-err');
   err.textContent = '';
-  if (!email || !pass) { err.textContent = 'أدخل البريد وكلمة المرور.'; return; }
+  if (!email || !pass) { err.textContent = t('auth.empty'); return; }
   try {
     await window.CXRStore.signIn(email, pass);
     document.getElementById('auth-dialog').classList.remove('open');
     $('auth-pass').value = '';
     loadRecords();
   } catch (e) {
-    err.textContent = 'تعذّر الدخول: ' + (e.message || e);
+    err.textContent = t('auth.fail', { err: (e && e.message) || e });
   }
 }
 
@@ -1037,11 +1348,37 @@ function formatDateTime(iso) {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/* Re-render everything the language switch has to repaint. */
+function relocalise() {
+  renderFootModel();
+  renderStoreBanner();
+  renderAboutResults();
+  renderAuth(window.CXRStore && window.CXRStore.user ? window.CXRStore.user() : null);
+  if (CXR.probs) renderResult(CXR.probs);
+  if (CXR.image) {
+    const f = CXR.image.file;
+    $('file-meta').textContent = t('preview.meta', {
+      name: f.name, w: CXR.image.width, h: CXR.image.height, mb: (f.size / 1024 / 1024).toFixed(2),
+    });
+  }
+  if (!$('view-records').classList.contains('hidden')) {
+    $('rec-detail').classList.add('hidden');
+    if (CXR.records.length) renderRecords();
+  }
+  if (!$('view-dash').classList.contains('hidden')) loadDashboard();
+  if (CXR.caseData && !CXR.nameEdited) $('fname').value = window.CXRReport.fileName(CXR.caseData);
+}
+
 /* ================= wiring ================= */
 document.addEventListener('DOMContentLoaded', async () => {
+  window.CXRI18N.init();
+  window.CXRI18N.onChange(relocalise);
+
+  TRIAL.load();
+
   // default exam date = today
-  const t = new Date();
-  $('p-date').value = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const now = new Date();
+  $('p-date').value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   const drop = $('drop');
   drop.addEventListener('click', () => { if (!$('card-upload').classList.contains('locked')) pickFile(); });
@@ -1063,7 +1400,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const el = $(f.id);
     el.addEventListener('input', refreshGates);
     el.addEventListener('change', refreshGates);
-    el.addEventListener('blur', () => validateForm(true));
+    el.addEventListener('blur', () => { if (!TRIAL.active()) validateForm(true); });
   });
   $('p-note').addEventListener('input', refreshGates);
   $('p-doc').addEventListener('input', refreshGates);
@@ -1079,6 +1416,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('export-json').addEventListener('click', () => exportResearch('json'));
   $('rec-search').addEventListener('input', renderRecords);
   $('rec-refresh').addEventListener('click', loadRecords);
+  $('trial-signin').addEventListener('click', openAuthDialog);
 
   // storage + auth
   try {
@@ -1087,13 +1425,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (e) {
     console.error('store init failed', e);
   }
-  const sb = $('store-banner');
-  if (window.CXRStore.kind === 'local') {
-    sb.classList.remove('hidden');
-    sb.innerHTML = '<strong>التخزين محلي الآن:</strong> سجل الحالات محفوظ على هذا المتصفح فقط، وقاعدة البيانات (Firebase) لم تُربط بعد.';
-  } else {
-    sb.classList.add('hidden');
-  }
+  renderStoreBanner();
+  renderTrialUI();
 
   try {
     await initModel();
@@ -1103,8 +1436,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshGates();
   } catch (err) {
     $('loading').innerHTML =
-      '<p><strong>تعذّر تحميل النموذج.</strong> تأكد أن مجلد <code>model/</code> موجود ويحتوي <code>model.json</code> والملفات المرافقة.</p>' +
-      '<p class="muted small">' + esc(err && err.message ? err.message : err) + '</p>';
+      `<p><strong>${esc(t('loading.failTitle'))}</strong> ${t('loading.failBody')}</p>` +
+      `<p class="muted small">${esc(err && err.message ? err.message : err)}</p>`;
     console.error(err);
   }
 });

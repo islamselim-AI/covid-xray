@@ -15,14 +15,20 @@
 <header class="site-head no-print">
   <div class="wrap">
     <div class="head-row">
-      <div>
-        <span class="badge">أداة بحثية وتعليمية</span>
-        <h1>تحليل أشعة الصدر السينية</h1>
-        <p class="sub">نموذج تعلّم عميق من مشروع <strong>Islam Selim</strong> على Kaggle — يصنّف الصورة إلى ثلاثة احتمالات: كوفيد-19، طبيعي، التهاب رئوي فيروسي.</p>
+      <div class="head-main">
+        <span class="badge" data-i18n="head.badge">أداة بحثية وتعليمية</span>
+        <h1 data-i18n="head.h1">تحليل أشعة الصدر السينية</h1>
+        <p class="sub" data-i18n-html="head.sub">نموذج تعلّم عميق من مشروع <strong>Islam Selim</strong> على Kaggle — يصنّف الصورة إلى ثلاثة احتمالات: كوفيد-19، طبيعي، التهاب رئوي فيروسي.</p>
       </div>
-      <div id="auth-box" class="auth-box">
-        <span id="auth-state" class="auth-state">غير مسجّل الدخول</span>
-        <button id="auth-btn" type="button" class="btn btn-small btn-ghost-light">تسجيل الدخول</button>
+      <div class="head-side">
+        <div class="lang-switch" role="group" data-i18n-aria="lang.switch" aria-label="تغيير لغة الموقع">
+          <button type="button" class="lang-btn" data-lang="ar" aria-pressed="true" title="العربية">ع</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false" title="English">EN</button>
+        </div>
+        <div id="auth-box" class="auth-box">
+          <span id="auth-state" class="auth-state" data-i18n="auth.signedOut">غير مسجّل الدخول</span>
+          <button id="auth-btn" type="button" class="btn btn-small btn-ghost-light" data-i18n="auth.signIn">تسجيل الدخول</button>
+        </div>
       </div>
     </div>
   </div>
@@ -31,25 +37,28 @@
 <main class="wrap">
 
   <div id="banner-placeholder" class="banner banner-warn hidden" role="status">
-    <strong>نسخة تجريبية — الموديل غير مدرَّب بعد.</strong>
-    الأرقام المعروضة هنا ليست نتيجة حقيقية، ولا يجوز استخدامها أو عرضها كتحليل. سيُستبدل ملف الموديل بأوزان النموذج المدرَّب.
+    <strong data-i18n="banner.placeholderTitle">نسخة تجريبية — الموديل غير مدرَّب بعد.</strong>
+    <span data-i18n="banner.placeholderBody">الأرقام المعروضة هنا ليست نتيجة حقيقية، ولا يجوز استخدامها أو عرضها كتحليل. سيُستبدل ملف الموديل بأوزان النموذج المدرَّب.</span>
   </div>
 
   <div class="banner banner-info" role="note">
-    <strong>تنبيه دائم:</strong> هذه الأداة ليست جهازًا طبيًا، ولا تُصدر تشخيصًا. النتيجة استرشادية فقط، ويجب مراجعة طبيب مختص.
+    <strong data-i18n="banner.disclaimerTitle">تنبيه دائم:</strong>
+    <span data-i18n="banner.disclaimerBody">هذه الأداة ليست جهازًا طبيًا، ولا تُصدر تشخيصًا. النتيجة استرشادية فقط، ويجب مراجعة طبيب مختص.</span>
   </div>
+
+  <div id="trial-banner" class="banner banner-trial hidden" role="status"></div>
 
   <div id="store-banner" class="banner banner-store hidden" role="note"></div>
 
   <div id="loading" class="card loading-card">
     <div class="spinner" aria-hidden="true"></div>
-    <p>جارٍ تحميل النموذج… <span id="loading-note">المرة الأولى قد تأخذ بعض الوقت (حجم الموديل كبير).</span></p>
+    <p><span data-i18n="loading.title">جارٍ تحميل النموذج…</span> <span id="loading-note" class="muted" data-i18n="loading.note">المرة الأولى قد تأخذ بعض الوقت (حجم الموديل كبير).</span></p>
   </div>
 
-  <nav id="tabs" class="tabs hidden" aria-label="أقسام الأداة">
-    <button id="tab-new" class="tab active" type="button">تحليل جديد</button>
-    <button id="tab-records" class="tab" type="button">الحالات السابقة</button>
-    <button id="tab-dash" class="tab" type="button">لوحة المتابعة</button>
+  <nav id="tabs" class="tabs hidden" data-i18n-aria="tabs.aria" aria-label="أقسام الأداة">
+    <button id="tab-new" class="tab active" type="button" data-i18n="tabs.new">تحليل جديد</button>
+    <button id="tab-records" class="tab" type="button" data-i18n="tabs.records">الحالات السابقة</button>
+    <button id="tab-dash" class="tab" type="button" data-i18n="tabs.dash">لوحة المتابعة</button>
   </nav>
 
   <div id="app" class="hidden">
@@ -57,134 +66,155 @@
     <!-- ============ view: new case ============ -->
     <div id="view-new">
 
+      <div class="banner banner-warn flow-warn" role="note">
+        <strong data-i18n="flow.warnTitle">قبل أن تجرّب:</strong>
+        <span data-i18n="flow.warnBody">هذا النموذج دُرِّب وقِيست دقته على صور من مجموعة بياناته البحثية فقط. على أي صورة من جهاز أو مستشفى آخر — بما فيها أشعة مرضاك — النتيجة غير موثوقة، وقد يعطي درجة عالية جدًا وهو مخطئ. لذلك ترفض الأداة الصور الفارغة أو الملوّنة أو ذات المقاس غير المنطقي قبل التحليل.</span>
+      </div>
+
       <!-- 1) intake -->
       <section class="card" aria-labelledby="h-patient">
-        <h2 id="h-patient"><span class="num">١</span> بيانات المريض</h2>
-        <p class="card-note">تُكتب هذه البيانات في التقرير وتُستخدم في اسم الملف. الحقول المعلَّمة بـ <span class="req">*</span> مطلوبة قبل رفع الصورة.</p>
+        <h2 id="h-patient"><span class="num" data-i18n="num.1">١</span> <span data-i18n="form.patient.h">بيانات المريض</span></h2>
+        <p class="card-note" data-i18n-html="form.patient.note">تُكتب هذه البيانات في التقرير وتُستخدم في اسم الملف. الحقول المعلَّمة بـ <span class="req">*</span> مطلوبة قبل رفع الصورة.</p>
+        <p id="trial-form-note" class="trial-form-note hidden" data-i18n="trial.optional">في وضع التجربة مش لازم تكتب بيانات المريض — الصورة كفاية. البيانات بتبقى مطلوبة لما تحب تحفظ الحالة.</p>
 
         <div class="grid">
-          <label for="p-name">اسم المريض <span class="req">*</span>
-            <input id="p-name" type="text" autocomplete="off" placeholder="الاسم كما سيظهر في التقرير">
+          <label for="p-name"><span data-i18n="form.name">اسم المريض</span> <span class="req req-mark">*</span>
+            <input id="p-name" type="text" autocomplete="off" data-i18n-ph="form.name.ph" placeholder="الاسم كما سيظهر في التقرير">
             <span class="err" id="e-name"></span>
           </label>
 
-          <label for="p-age">السن <span class="req">*</span>
-            <input id="p-age" type="number" min="0" max="120" inputmode="numeric" placeholder="بالسنوات">
+          <label for="p-age"><span data-i18n="form.age">السن</span> <span class="req req-mark">*</span>
+            <input id="p-age" type="number" min="0" max="120" inputmode="numeric" data-i18n-ph="form.age.ph" placeholder="بالسنوات">
             <span class="err" id="e-age"></span>
           </label>
 
-          <label for="p-sex">الجنس <span class="req">*</span>
+          <label for="p-sex"><span data-i18n="form.sex">الجنس</span> <span class="req req-mark">*</span>
             <select id="p-sex">
-              <option value="">— اختر —</option>
-              <option value="ذكر">ذكر</option>
-              <option value="أنثى">أنثى</option>
+              <option value="" data-i18n="form.sex.choose">— اختر —</option>
+              <option value="male" data-i18n="form.sex.male">ذكر</option>
+              <option value="female" data-i18n="form.sex.female">أنثى</option>
             </select>
             <span class="err" id="e-sex"></span>
           </label>
 
-          <label for="p-file">رقم الملف / المرجع <span class="req">*</span>
-            <input id="p-file" type="text" autocomplete="off" placeholder="مثال: A-1024">
+          <label for="p-file"><span data-i18n="form.file">رقم الملف / المرجع</span> <span class="req req-mark">*</span>
+            <input id="p-file" type="text" autocomplete="off" data-i18n-ph="form.file.ph" placeholder="مثال: A-1024">
             <span class="err" id="e-file"></span>
           </label>
 
-          <label for="p-date">تاريخ الأشعة <span class="req">*</span>
+          <label for="p-date"><span data-i18n="form.date">تاريخ الأشعة</span> <span class="req req-mark">*</span>
             <input id="p-date" type="date">
             <span class="err" id="e-date"></span>
           </label>
 
-          <label for="p-doc">اسم الطبيب
-            <input id="p-doc" type="text" autocomplete="off" placeholder="اختياري">
+          <label for="p-doc"><span data-i18n="form.doctor">اسم الطبيب</span>
+            <input id="p-doc" type="text" autocomplete="off" data-i18n-ph="form.doctor.ph" placeholder="اختياري">
             <span class="err"></span>
           </label>
         </div>
 
-        <label class="full" for="p-note">الشكوى / ملاحظة سريرية
-          <textarea id="p-note" rows="3" maxlength="500" placeholder="اختياري — تُكتب في التقرير كما هي (حتى ٥٠٠ حرف)"></textarea>
+        <label class="full" for="p-note"><span data-i18n="form.note">الشكوى / ملاحظة سريرية</span>
+          <textarea id="p-note" rows="3" maxlength="500" data-i18n-ph="form.note.ph" placeholder="اختياري — تُكتب في التقرير كما هي (حتى ٥٠٠ حرف)"></textarea>
         </label>
       </section>
 
       <!-- 2) upload -->
       <section id="card-upload" class="card locked" aria-labelledby="h-upload">
-        <h2 id="h-upload"><span class="num">٢</span> صورة الأشعة</h2>
-        <p class="lock-note" id="lock-note">أكمل بيانات المريض أولًا لفتح رفع الصورة.</p>
+        <h2 id="h-upload"><span class="num" data-i18n="num.2">٢</span> <span data-i18n="form.upload.h">صورة الأشعة</span></h2>
+        <p class="lock-note" id="lock-note" data-i18n="form.upload.lock">أكمل بيانات المريض أولًا لفتح رفع الصورة.</p>
 
-        <div id="drop" class="dropzone" tabindex="0" role="button" aria-label="اختيار صورة أشعة من الجهاز">
+        <div id="drop" class="dropzone" tabindex="0" role="button" data-i18n-aria="drop.aria" aria-label="اختيار صورة أشعة من الجهاز">
           <div class="dz-icon" aria-hidden="true">＋</div>
-          <p class="dz-main">اسحب صورة الأشعة وأفلتها هنا، أو اضغط للاختيار</p>
-          <p class="dz-hint">PNG أو JPG — حتى ١٥ ميجابايت.</p>
-          <p class="dz-hint">الأداة تفترض أن الصورة أشعة سينية للصدر؛ أي صورة أخرى ستُصنَّف داخل الفئات الثلاث بلا معنى.</p>
+          <p class="dz-main" data-i18n="drop.main">اسحب صورة الأشعة وأفلتها هنا، أو اضغط للاختيار</p>
+          <p class="dz-hint" data-i18n="drop.hint1">PNG أو JPG — حتى ١٥ ميجابايت.</p>
+          <p class="dz-hint" data-i18n="drop.hint2">الأداة تفترض أن الصورة أشعة سينية للصدر؛ أي صورة أخرى ستُصنَّف داخل الفئات الثلاث بلا معنى.</p>
           <input id="file" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only">
         </div>
 
+        <p id="upload-note" class="upload-note hidden" role="alert"></p>
+
         <div id="preview-box" class="preview-box hidden">
-          <img id="preview" alt="معاينة صورة الأشعة المرفوعة">
+          <img id="preview" alt="معاينة صورة الأشعة المرفوعة" data-i18n-aria="preview.alt">
           <div class="preview-meta">
             <p id="file-meta" class="muted"></p>
-            <button id="change" type="button" class="btn btn-ghost">تغيير الصورة</button>
+            <button id="change" type="button" class="btn btn-ghost" data-i18n="preview.change">تغيير الصورة</button>
           </div>
         </div>
       </section>
 
       <!-- 3) consent + run -->
       <section id="card-run" class="card locked" aria-labelledby="h-run">
-        <h2 id="h-run"><span class="num">٣</span> الإقرار والتحليل</h2>
+        <h2 id="h-run"><span class="num" data-i18n="num.3">٣</span> <span data-i18n="form.run.h">الإقرار والتحليل</span></h2>
         <label class="consent">
           <input id="consent" type="checkbox">
-          <span>أقر بأن هذه الأداة للاسترشاد البحثي والتعليمي فقط، وأن نتيجتها ليست تشخيصًا طبيًا ولا تُغني عن مراجعة طبيب مختص.</span>
+          <span data-i18n="form.consent">أقر بأن هذه الأداة للاسترشاد البحثي والتعليمي فقط، وأن نتيجتها ليست تشخيصًا طبيًا ولا تُغني عن مراجعة طبيب مختص.</span>
         </label>
-        <p class="lock-note hidden" id="run-lock-note">أكمل البيانات وارفع الصورة أولًا.</p>
-        <button id="run" type="button" class="btn btn-primary" disabled>تحليل الصورة</button>
+        <p class="lock-note hidden" id="run-lock-note" data-i18n="form.run.lock">أكمل البيانات وارفع الصورة أولًا.</p>
+        <button id="run" type="button" class="btn btn-primary" disabled data-i18n="form.run.btn">تحليل الصورة</button>
+        <p id="trial-left" class="trial-left hidden"></p>
         <p id="run-note" class="muted small"></p>
+      </section>
+
+      <!-- 3b) trial wall -->
+      <section id="trial-wall" class="card trial-wall hidden" aria-labelledby="h-trial-wall">
+        <h2 id="h-trial-wall" data-i18n="trial.wallTitle">خلصت التحليلات التجريبية الخمسة</h2>
+        <p id="trial-wall-body"></p>
+        <div class="trial-wall-actions">
+          <button id="trial-signin" type="button" class="btn btn-primary" data-i18n="trial.wallBtn">تسجيل الدخول والمتابعة</button>
+        </div>
+        <p class="muted small" data-i18n="trial.wallNote">التحليل بعد التسجيل غير محدود. الحساب بيحفظ الحالات على سيرفرات Google تحت اسمك.</p>
       </section>
 
       <!-- 4) result -->
       <section id="result-card" class="card hidden" aria-labelledby="h-result" aria-live="polite">
-        <h2 id="h-result"><span class="num">٤</span> النتيجة</h2>
+        <h2 id="h-result"><span class="num" data-i18n="num.4">٤</span> <span data-i18n="result.h">النتيجة</span></h2>
 
         <div class="verdict">
-          <p class="verdict-label">الفئة الأعلى احتمالًا</p>
+          <p class="verdict-label" data-i18n="result.verdictLabel">الفئة الأعلى احتمالًا</p>
           <p id="verdict-class" class="verdict-class">—</p>
           <p id="verdict-conf" class="verdict-conf">—</p>
         </div>
 
         <ul id="bars" class="bars"></ul>
 
+        <div id="trial-result-note" class="trial-result-note hidden" data-i18n="trial.resultNote">نتيجة تجريبية: لم تُحفظ في أي سجل، ولم تُرسل إلى أي سيرفر.</div>
+
         <div class="interp">
-          <h3>ماذا تعني هذه النتيجة؟</h3>
+          <h3 data-i18n="result.interpTitle">ماذا تعني هذه النتيجة؟</h3>
           <p id="interp-text"></p>
-          <p class="muted small">درجة الثقة هي مخرجات النموذج (softmax) وليست معايرة إحصائيًا، فلا تُقرأ كاحتمال سريري.</p>
+          <p class="muted small" data-i18n="result.softmax">درجة الثقة هي مخرجات النموذج (softmax) وليست معايرة إحصائيًا، فلا تُقرأ كاحتمال سريري.</p>
         </div>
 
         <div class="limits">
-          <h3>حدود يجب قراءتها قبل أي استخدام</h3>
+          <h3 data-i18n="result.limitsTitle">حدود يجب قراءتها قبل أي استخدام</h3>
           <ul>
-            <li>النموذج يعرف ثلاث فئات فقط: كوفيد-19، طبيعي، التهاب رئوي فيروسي. لا يعرف «عتامة الرئة» (Lung Opacity)، وأي صورة من هذا النوع ستُصنَّف قسرًا داخل الفئات الثلاث.</li>
-            <li>مدرَّب على مجموعة بيانات بحثية عامة (COVID-19 Radiography Database) مجمَّعة من مصادر ومستشفيات مختلفة؛ الأداء عادةً ينخفض على صور من جهاز أو مستشفى آخر.</li>
-            <li>الأشعة السينية للصدر ليست اختبارًا تشخيصيًا لكوفيد-19؛ التشخيص يعتمد على الفحص السريري والتحاليل المعملية.</li>
-            <li>النموذج لا يقرأ أي شيء غير الرئة في الصورة، ولا يصلح لتقييم أي مرض آخر.</li>
+            <li data-i18n="result.limits.1">النموذج يعرف ثلاث فئات فقط: كوفيد-19، طبيعي، التهاب رئوي فيروسي. لا يعرف «عتامة الرئة» (Lung Opacity)، وأي صورة من هذا النوع ستُصنَّف قسرًا داخل الفئات الثلاث.</li>
+            <li data-i18n="result.limits.2">مدرَّب على مجموعة بيانات بحثية عامة (COVID-19 Radiography Database) مجمَّعة من مصادر ومستشفيات مختلفة؛ الأداء عادةً ينخفض على صور من جهاز أو مستشفى آخر.</li>
+            <li data-i18n="result.limits.3">الأشعة السينية للصدر ليست اختبارًا تشخيصيًا لكوفيد-19؛ التشخيص يعتمد على الفحص السريري والتحاليل المعملية.</li>
+            <li data-i18n="result.limits.4">النموذج لا يقرأ أي شيء غير الرئة في الصورة، ولا يصلح لتقييم أي مرض آخر.</li>
           </ul>
         </div>
 
         <div class="disclaimer">
-          <h3>إخلاء مسؤولية</h3>
-          <p>هذه النتيجة استرشادية فقط، وليست تشخيصًا طبيًا، ولا تُعد بديلًا عن الفحص السريري أو التحاليل المعملية أو الأشعة المقطعية. يجب مراجعة طبيب مختص قبل اتخاذ أي قرار طبي. الأداة نموذج بحثي/تعليمي غير معتمد من أي جهة تنظيمية.</p>
+          <h3 data-i18n="result.discTitle">إخلاء مسؤولية</h3>
+          <p data-i18n="result.discText">هذه النتيجة استرشادية فقط، وليست تشخيصًا طبيًا، ولا تُعد بديلًا عن الفحص السريري أو التحاليل المعملية أو الأشعة المقطعية. يجب مراجعة طبيب مختص قبل اتخاذ أي قرار طبي. الأداة نموذج بحثي/تعليمي غير معتمد من أي جهة تنظيمية.</p>
           <p class="en" dir="ltr">Research and teaching demonstration only. Not a medical device. Not a diagnosis. A qualified physician must review every result.</p>
         </div>
       </section>
 
       <!-- 5) report -->
       <section id="report-card" class="card hidden" aria-labelledby="h-report">
-        <h2 id="h-report"><span class="num">٥</span> التقرير</h2>
-        <label class="fname-row" for="fname">اسم الملف
+        <h2 id="h-report"><span class="num" data-i18n="num.5">٥</span> <span data-i18n="report.h">التقرير</span></h2>
+        <label class="fname-row" for="fname"><span data-i18n="report.fname">اسم الملف</span>
           <input id="fname" type="text" autocomplete="off" spellcheck="false" dir="auto">
         </label>
-        <p class="muted small">الاسم مقترح من اسم المريض وتاريخ الأشعة، ويمكنك تعديله قبل التنزيل.
+        <p class="muted small" data-i18n="report.fnameNote">الاسم مقترح من اسم المريض وتاريخ الأشعة، ويمكنك تعديله قبل التنزيل.
         بعض الأجهزة لا تحفظ الأسماء العربية عند التنزيل؛ لو ظهر الملف باسم «download» اكتب هنا اسمًا لاتينيًا وأعد التنزيل.</p>
         <div class="report-actions">
-          <button id="dl-word" type="button" class="btn btn-primary">تحميل Word (.docx)</button>
-          <button id="dl-pdf" type="button" class="btn btn-secondary">PDF (طباعة / حفظ كـ PDF)</button>
+          <button id="dl-word" type="button" class="btn btn-primary" data-i18n="report.dlWord">تحميل Word (.docx)</button>
+          <button id="dl-pdf" type="button" class="btn btn-secondary" data-i18n="report.dlPdf">PDF (طباعة / حفظ كـ PDF)</button>
         </div>
-        <p class="muted small">زر PDF يفتح نافذة الطباعة: اختر «حفظ كـ PDF» كوجهة. اسم الملف مقترح من اسم المريض وتاريخ الأشعة.</p>
+        <p class="muted small" data-i18n="report.pdfNote">زر PDF يفتح نافذة الطباعة: اختر «حفظ كـ PDF» كوجهة. اسم الملف مقترح من اسم المريض وتاريخ الأشعة.</p>
         <p id="save-state" class="save-state"></p>
       </section>
 
@@ -193,22 +223,22 @@
     <!-- ============ view: records ============ -->
     <div id="view-records" class="hidden">
       <section class="card" aria-labelledby="h-records">
-        <h2 id="h-records">الحالات السابقة</h2>
-        <p class="card-note" id="records-privacy">الحالات تُحفظ على سيرفرات Google تحت حساب الطبيب، وليست على الجهاز. الصورة تُحفظ مصغَّرة داخل السجل.</p>
+        <h2 id="h-records" data-i18n="records.h">الحالات السابقة</h2>
+        <p class="card-note" id="records-privacy" data-i18n="records.privacy">الحالات تُحفظ على سيرفرات Google تحت حساب الطبيب، وليست على الجهاز. الصورة تُحفظ مصغَّرة داخل السجل.</p>
 
-        <div id="records-auth-note" class="banner banner-info hidden">
+        <div id="records-auth-note" class="banner banner-info hidden" data-i18n="records.authNote">
           سجّل الدخول من أعلى الصفحة لعرض الحالات المحفوظة.
         </div>
 
         <div class="search-row">
-          <input id="rec-search" type="search" placeholder="ابحث بالاسم أو رقم الملف…" autocomplete="off">
-          <button id="rec-refresh" type="button" class="btn btn-ghost">تحديث</button>
+          <input id="rec-search" type="search" autocomplete="off" data-i18n-ph="records.search" data-i18n-aria="records.searchTitle" placeholder="ابحث بالاسم أو رقم الملف…" aria-label="ابحث في الحالات">
+          <button id="rec-refresh" type="button" class="btn btn-ghost" data-i18n="records.refresh">تحديث</button>
         </div>
 
         <div class="export-row">
-          <span class="muted small">تصدير ملف البحث:</span>
-          <button id="export-csv" type="button" class="btn btn-ghost btn-small">CSV (إكسل)</button>
-          <button id="export-json" type="button" class="btn btn-ghost btn-small">JSON</button>
+          <span class="muted small" data-i18n="records.exportLabel">تصدير ملف البحث:</span>
+          <button id="export-csv" type="button" class="btn btn-ghost btn-small" data-i18n="records.csv">CSV (إكسل)</button>
+          <button id="export-json" type="button" class="btn btn-ghost btn-small" data-i18n="records.json">JSON</button>
         </div>
 
         <p id="rec-status" class="muted small"></p>
@@ -220,8 +250,8 @@
     <!-- ============ view: dashboard ============ -->
     <div id="view-dash" class="hidden">
       <section class="card" aria-labelledby="h-dash">
-        <h2 id="h-dash">لوحة المتابعة</h2>
-        <p class="card-note">كل الأرقام هنا محسوبة على <strong>الحالات التي راجعها الطبيب فقط</strong>. ليست نسبة دقة رسمية للموديل، وتتحسن دقتها كلما زاد عدد المراجعات.</p>
+        <h2 id="h-dash" data-i18n="dash.h">لوحة المتابعة</h2>
+        <p class="card-note" data-i18n-html="dash.note">كل الأرقام هنا محسوبة على <strong>الحالات التي راجعها الطبيب فقط</strong>. ليست نسبة دقة رسمية للموديل، وتتحسن دقتها كلما زاد عدد المراجعات.</p>
         <p id="dash-status" class="muted small"></p>
         <div id="dash-cards" class="stat-grid"></div>
         <div id="dash-body"></div>
@@ -231,8 +261,8 @@
   </div>
 
   <section class="card about" id="about" aria-labelledby="h-about">
-    <h2 id="h-about">عن الأداة والنموذج</h2>
-    <p class="about-lead">
+    <h2 id="h-about" data-i18n="about.h">عن الأداة والنموذج</h2>
+    <p class="about-lead" data-i18n-html="about.lead">
       أداة بحثية وتعليمية بُنيت حول نموذج تعلّم عميق من مشروع <strong>إسلام أحمد سليم (Islam Selim)</strong> على Kaggle.
       ترفع صورة أشعة سينية للصدر، فيعطي النموذج درجة لكل فئة من ثلاث فئات، ثم يُجمَّع ذلك في تقرير.
       <strong>النتيجة استرشادية فقط، وليست تشخيصًا طبيًا.</strong>
@@ -240,57 +270,57 @@
 
     <div class="about-grid">
       <div class="about-box">
-        <h3>ما هو النموذج</h3>
+        <h3 data-i18n="about.modelH">ما هو النموذج</h3>
         <ul>
-          <li>شبكة تلافيفية (CNN) مبنية من الصفر، بلا نقل تعلّم ولا نموذج جاهز.</li>
-          <li>ثلاث طبقات تلافيف (٣٢، ٦٤، ١٢٨ مرشّحًا)، ثم طبقة كثيفة، ثم مخرج من ثلاث فئات.</li>
-          <li>المدخل: صورة بمقاس ١٥٠×١٥٠ بكسل، ثلاث قنوات، مقسومة على ٢٥٥.</li>
-          <li>مدرَّب على مجموعة بيانات <span class="ltr" dir="ltr">COVID-19 Radiography Database</span> المنشورة على Kaggle (استخدام أكاديمي غير تجاري).</li>
+          <li data-i18n="about.model.1">شبكة تلافيفية (CNN) مبنية من الصفر، بلا نقل تعلّم ولا نموذج جاهز.</li>
+          <li data-i18n="about.model.2">ثلاث طبقات تلافيف (٣٢، ٦٤، ١٢٨ مرشّحًا)، ثم طبقة كثيفة، ثم مخرج من ثلاث فئات.</li>
+          <li data-i18n="about.model.3">المدخل: صورة بمقاس ١٥٠×١٥٠ بكسل، ثلاث قنوات، مقسومة على ٢٥٥.</li>
+          <li data-i18n-html="about.model.4">مدرَّب على مجموعة بيانات <span class="ltr" dir="ltr">COVID-19 Radiography Database</span> المنشورة على Kaggle (استخدام أكاديمي غير تجاري).</li>
         </ul>
       </div>
 
       <div class="about-box">
-        <h3>ثلاث فئات فقط — ولا شيء غيرها</h3>
+        <h3 data-i18n="about.classesH">ثلاث فئات فقط — ولا شيء غيرها</h3>
         <ul>
-          <li><span class="ltr" dir="ltr">COVID-19</span> · طبيعي · التهاب رئوي فيروسي.</li>
-          <li>ليس كاشفًا عامًا لأمراض الصدر: لا يعرف عتامة الرئة (<span class="ltr" dir="ltr">Lung Opacity</span>)، ولا الالتهاب البكتيري، ولا الكسور، ولا الأورام.</li>
-          <li>أي صورة لا تنتمي للفئات الثلاث ستُصنَّف داخلها قسرًا، والنتيجة بلا معنى.</li>
+          <li data-i18n-html="about.classes.1"><span class="ltr" dir="ltr">COVID-19</span> · طبيعي · التهاب رئوي فيروسي.</li>
+          <li data-i18n-html="about.classes.2">ليس كاشفًا عامًا لأمراض الصدر: لا يعرف عتامة الرئة (<span class="ltr" dir="ltr">Lung Opacity</span>)، ولا الالتهاب البكتيري، ولا الكسور، ولا الأورام.</li>
+          <li data-i18n="about.classes.3">أي صورة لا تنتمي للفئات الثلاث ستُصنَّف داخلها قسرًا، والنتيجة بلا معنى.</li>
         </ul>
       </div>
 
       <div class="about-box">
-        <h3>ماذا تعني الأرقام</h3>
+        <h3 data-i18n="about.numbersH">ماذا تعني الأرقام</h3>
         <ul>
-          <li>كل رقم درجة يوزّعها النموذج على الفئات الثلاث، ومجموعها ١٠٠٪، وليست احتمالات سريرية معايرة.</li>
-          <li>الفارق الصغير بين أعلى فئتين يعني أن النموذج غير حاسم في هذه الصورة.</li>
-          <li>درجة الثقة تصف مخرجات النموذج، ولا تصف دقته على حالة هذا المريض.</li>
+          <li data-i18n="about.numbers.1">كل رقم درجة يوزّعها النموذج على الفئات الثلاث، ومجموعها ١٠٠٪، وليست احتمالات سريرية معايرة.</li>
+          <li data-i18n="about.numbers.2">الفارق الصغير بين أعلى فئتين يعني أن النموذج غير حاسم في هذه الصورة.</li>
+          <li data-i18n="about.numbers.3">درجة الثقة تصف مخرجات النموذج، ولا تصف دقته على حالة هذا المريض.</li>
         </ul>
       </div>
     </div>
 
     <div id="about-results" class="about-results hidden">
-      <h4>نتائج النموذج على مجموعة الاختبار</h4>
+      <h4 data-i18n="about.resultsH">نتائج النموذج على مجموعة الاختبار</h4>
       <p id="about-headline" class="about-headline"></p>
       <table class="stat-table about-metrics">
-        <thead><tr><th>الفئة</th><th class="tnum">الدقة (precision)</th><th class="tnum">الاستدعاء (recall)</th><th class="tnum">F1</th><th class="tnum">عدد صور الاختبار</th></tr></thead>
+        <thead><tr><th data-i18n="dash.classCol">الفئة</th><th class="tnum" data-i18n="about.precisionCol">الدقة (precision)</th><th class="tnum" data-i18n="about.recallCol">الاستدعاء (recall)</th><th class="tnum">F1</th><th class="tnum" data-i18n="about.supportCol">عدد صور الاختبار</th></tr></thead>
         <tbody id="about-metrics-body"></tbody>
       </table>
       <p id="about-caveat" class="about-caveat"></p>
     </div>
 
     <div class="about-limits">
-      <h3>حدود يجب أن تُقرأ قبل الاستخدام</h3>
+      <h3 data-i18n="about.limitsH">حدود يجب أن تُقرأ قبل الاستخدام</h3>
       <ul>
-        <li>مجموعة البيانات بحثية، مجمَّعة من مصادر ومستشفيات وأجهزة مختلفة؛ والأداء ينخفض عادةً على صور من جهاز أو مستشفى آخر.</li>
-        <li>النموذج مدرَّب حديثًا، لكن صور المجموعة من حقبة كوفيد (٢٠٢٠)، والمظاهر الرئوية لكوفيد على الأشعة السينية تتداخل مع التهابات فيروسية أخرى.</li>
-        <li>الأشعة السينية للصدر ليست اختبارًا تشخيصيًا لكوفيد-١٩؛ التشخيص يعتمد على الفحص السريري والتحاليل المعملية.</li>
-        <li>الأداة ليست جهازًا طبيًا، وغير معتمدة من أي جهة تنظيمية، ولا تصلح لاتخاذ قرار طبي.</li>
+        <li data-i18n="about.limits.1">مجموعة البيانات بحثية، مجمَّعة من مصادر ومستشفيات وأجهزة مختلفة؛ والأداء ينخفض عادةً على صور من جهاز أو مستشفى آخر.</li>
+        <li data-i18n="about.limits.2">النموذج مدرَّب حديثًا، لكن صور المجموعة من حقبة كوفيد (٢٠٢٠)، والمظاهر الرئوية لكوفيد على الأشعة السينية تتداخل مع التهابات فيروسية أخرى.</li>
+        <li data-i18n="about.limits.3">الأشعة السينية للصدر ليست اختبارًا تشخيصيًا لكوفيد-١٩؛ التشخيص يعتمد على الفحص السريري والتحاليل المعملية.</li>
+        <li data-i18n="about.limits.4">الأداة ليست جهازًا طبيًا، وغير معتمدة من أي جهة تنظيمية، ولا تصلح لاتخاذ قرار طبي.</li>
       </ul>
     </div>
 
     <div class="about-owner">
-      <h3>الملكية والاستخدام</h3>
-      <p>النموذج والمشروع <strong>ملك فكري لإسلام أحمد سليم</strong>، ويجوز له استخدامه في محاضراته ولأي غرض آخر.
+      <h3 data-i18n="about.ownerH">الملكية والاستخدام</h3>
+      <p data-i18n-html="about.ownerText">النموذج والمشروع <strong>ملك فكري لإسلام أحمد سليم</strong>، ويجوز له استخدامه في محاضراته ولأي غرض آخر.
       هذا الموقع عرض بحثي وتعليمي للنموذج، وليس جهازًا طبيًا ولا يُصدر تشخيصًا، ولا يُغني عن مراجعة طبيب مختص.</p>
     </div>
   </section>
@@ -298,10 +328,10 @@
 
 <footer class="site-foot no-print">
   <div class="wrap">
-    <p class="foot-strong">أداة بحثية وتعليمية — ليست جهازًا طبيًا ولا تُصدر تشخيصًا.</p>
-    <p class="muted small">النموذج والمشروع ملك فكري لإسلام أحمد سليم (Islam Selim) — عرض بحثي/تعليمي، ويجوز استخدامه في المحاضرات ولأي غرض آخر.</p>
-    <p class="muted small">النموذج: <span id="foot-model">—</span> · المدخل ١٥٠×١٥٠ بكسل · الفئات: كوفيد-١٩ / طبيعي / التهاب رئوي فيروسي</p>
-    <p class="muted small">البيانات: COVID-19 Radiography Database (Kaggle) — للاستخدام الأكاديمي غير التجاري. الكود: Apache-2.0.</p>
+    <p class="foot-strong" data-i18n="foot.strong">أداة بحثية وتعليمية — ليست جهازًا طبيًا ولا تُصدر تشخيصًا.</p>
+    <p class="muted small" data-i18n="foot.owner">النموذج والمشروع ملك فكري لإسلام أحمد سليم (Islam Selim) — عرض بحثي/تعليمي، ويجوز استخدامه في المحاضرات ولأي غرض آخر.</p>
+    <p class="muted small"><span id="foot-model">—</span></p>
+    <p class="muted small" data-i18n="foot.data">البيانات: COVID-19 Radiography Database (Kaggle) — للاستخدام الأكاديمي غير التجاري. الكود: Apache-2.0.</p>
   </div>
 </footer>
 
@@ -313,6 +343,7 @@
 <script src="assets/vendor/firebase-app-compat.js"></script>
 <script src="assets/vendor/firebase-auth-compat.js"></script>
 <script src="assets/vendor/firebase-firestore-compat.js"></script>
+<script src="assets/js/i18n.js"></script>
 <script src="assets/js/firebase-config.js"></script>
 <script src="assets/js/store.js"></script>
 <script src="assets/js/app.js"></script>

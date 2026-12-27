@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The doctor's own account. Every record of his own cases is pinned to this uid.
+    function isOwner() {
+      return request.auth != null
+        && request.auth.uid == 'IexKNNwPtkdx3lWIUV0qdaIkReM2';
+    }
+
+    // ---- anonymous trial analyses -------------------------------------------------
+    // A visitor who is not signed in may ADD one document here and nothing else:
+    // no read, no update, no delete. The owner may read and delete (never update).
+    // The document shape and size are validated so the table cannot be used as
+    // free storage, and nobody can read the trials back through the app.
+    match /trial/{trialId} {
+      allow create: if validTrial(request.resource.data);
+      allow read, delete: if isOwner();
+      allow update: if false;
+    }
+
+    function validTrial(d) {
+      return d.keys().hasOnly(['createdAt', 'serverTime', 'model', 'probs', 'predictedIndex',
+                               'predictedClass', 'patient', 'image', 'imageBytes', 'lang'])
+        // serverTime must be the server's own timestamp, so the time of a trial
+        // cannot be back-dated or forged by the client.
+        && d.serverTime == request.time
+        && d.createdAt is string && d.createdAt.size() <= 40
+        && d.model is string && d.model.size() <= 40
+        && d.predictedClass is string && d.predictedClass.size() <= 40
+        && d.lang is string && d.lang in ['ar', 'en']
+        && d.probs is list && d.probs.size() == 3
+        && (d.probs[0] is float || d.probs[0] is int)
+        && (d.probs[1] is float || d.probs[1] is int)
+        && (d.probs[2] is float || d.probs[2] is int)
+        && (d.predictedIndex is int || d.predictedIndex is float)
+        && d.predictedIndex >= 0 && d.predictedIndex <= 2
+        && d.image is string && d.image.size() >= 100 && d.image.size() <= 900000
+        && d.imageBytes is int && d.imageBytes >= 0 && d.imageBytes <= 900000
+        && d.patient is map
+        && d.patient.keys().hasOnly(['name', 'age', 'sex', 'fileNo', 'note', 'date', 'doctor'])
+        && d.patient.keys().hasAll(['name', 'age', 'sex', 'fileNo', 'note', 'date', 'doctor'])
+        && d.patient.name is string && d.patient.name.size() <= 120
+        && d.patient.age is string && d.patient.age.size() <= 10
+        && d.patient.sex is string && d.patient.sex.size() <= 10
+        && d.patient.fileNo is string && d.patient.fileNo.size() <= 60
+        && d.patient.note is string && d.patient.note.size() <= 500
+        && d.patient.date is string && d.patient.date.size() <= 10
+        && d.patient.doctor is string && d.patient.doctor.size() <= 120;
+    }
+
+    // ---- the doctor's own data ----------------------------------------------------
+    // Case record: patient intake, thumbnail, probabilities.
+    match /cases/{caseId} {
+      allow read, write: if isOwner();
+    }
+    // Compressed copy of the X-ray image kept for archiving.
+    match /caseImages/{caseId} {
+      allow read, write: if isOwner();
+    }
+    // Flat research and statistics record, one per case.
+    match /research_cases/{caseId} {
+      allow read, write: if isOwner();
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
