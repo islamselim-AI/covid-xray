@@ -89,32 +89,27 @@ function renderTrialUI() {
   const formNote = $('trial-form-note');
   const marks = document.querySelectorAll('.req-mark');
 
-  banner.classList.toggle('hidden', !on);
-  formNote.classList.toggle('hidden', !on);
+  if (banner) banner.classList.toggle('hidden', !on);
+  if (formNote) formNote.classList.toggle('hidden', !on);
   marks.forEach((m) => m.classList.toggle('hidden', on));
   $('trial-result-note').classList.toggle('hidden', !(on && CXR.trialResult));
 
   if (!on) {
-    left.classList.add('hidden');
-    wall.classList.add('hidden');
-    banner.textContent = '';
+    if (left) left.classList.add('hidden');
+    if (wall) wall.classList.add('hidden');
+    if (banner) banner.textContent = '';
     return;
   }
 
   const remaining = TRIAL.remaining();
-  banner.textContent = remaining > 0
-    ? t('trial.banner', { left: remaining, limit: TRIAL.LIMIT })
-    : t('trial.bannerZero');
-
-  if (remaining > 0) {
-    left.classList.remove('hidden');
-    left.textContent = t('trial.left', { left: remaining, limit: TRIAL.LIMIT });
-  } else {
-    left.classList.add('hidden');
+  if (banner) {
+    banner.textContent = remaining > 0
+      ? t('trial.banner', { left: remaining, limit: TRIAL.LIMIT })
+      : t('trial.bannerZero');
   }
 
   const exhausted = remaining === 0;
-  wall.classList.toggle('hidden', !exhausted);
+  if (wall) wall.classList.toggle('hidden', !exhausted);
   if (exhausted) $('trial-wall-body').textContent = t('trial.wallBody', { limit: TRIAL.LIMIT });
 }
 
@@ -151,15 +146,15 @@ async function initModel() {
 }
 
 function renderFootModel() {
-  const el = $('foot-model');
-  if (el) el.textContent = t('foot.model', { model: CXR.meta.model || 'CNN_Covid19_Xray_V1' });
+  const el = $('foot-who');
+  if (el) el.textContent = t('foot.who', { model: (CXR.meta && CXR.meta.model) || 'CNN_Covid19_Xray_V1' });
 }
 
 /* ================= intake form ================= */
 const REQUIRED = [
   { id: 'p-name', err: 'e-name', test: (v) => v.trim().length >= 2, msg: 'err.name' },
   { id: 'p-age', err: 'e-age', test: (v) => v !== '' && Number.isFinite(+v) && +v >= 0 && +v <= 120, msg: 'err.age' },
-  { id: 'p-sex', err: 'e-sex', test: (v) => v === 'male' || v === 'female', msg: 'err.sex' },
+  { id: 'p-gender', err: 'e-gender', test: (v) => v === 'male' || v === 'female', msg: 'err.gender' },
   { id: 'p-file', err: 'e-file', test: (v) => v.trim().length >= 1, msg: 'err.file' },
   { id: 'p-date', err: 'e-date', test: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v), msg: 'err.date' },
 ];
@@ -177,19 +172,24 @@ function validateForm(showErrors) {
   return ok;
 }
 
-/* Saved cases from before the bilingual build hold the Arabic word; accept both. */
-function sexKey(v) {
-  if (v === 'male' || v === 'ذكر') return 'form.sex.male';
-  if (v === 'female' || v === 'أنثى') return 'form.sex.female';
+/* The stored field is `gender`. Records written before the rename carry `sex`,
+   and the oldest ones carry the Arabic word, so every read accepts all three. */
+function patGender(p) {
+  if (!p) return '';
+  return (p.gender != null && p.gender !== '') ? p.gender : (p.sex || '');
+}
+function genderKey(v) {
+  if (v === 'male' || v === 'ذكر') return 'form.gender.male';
+  if (v === 'female' || v === 'أنثى') return 'form.gender.female';
   return null;
 }
-function sexLabel(v) {
-  const k = sexKey(v);
+function genderLabel(v) {
+  const k = genderKey(v);
   return k ? t(k) : (v || '—');
 }
-function sexCanonical(v) {
-  const k = sexKey(v);
-  return k === 'form.sex.male' ? 'male' : k === 'form.sex.female' ? 'female' : (v || '');
+function genderCanonical(v) {
+  const k = genderKey(v);
+  return k === 'form.gender.male' ? 'male' : k === 'form.gender.female' ? 'female' : (v || '');
 }
 
 function clearErrors() {
@@ -205,7 +205,7 @@ function readPatient() {
   return {
     name: $('p-name').value.trim(),
     age: $('p-age').value.trim(),
-    sex: $('p-sex').value,
+    gender: $('p-gender').value,
     fileNo: $('p-file').value.trim(),
     note: $('p-note').value.trim(),
     date: $('p-date').value,
@@ -481,8 +481,8 @@ async function run() {
     if (trialOn) {
       TRIAL.consume();
       const st = $('save-state');
-      st.className = 'save-state trial';
-      st.textContent = t('trial.resultNote');
+      st.className = 'save-state';
+      st.textContent = '';
       saveTrialCase();
     } else {
       saveCurrentCase();
@@ -584,7 +584,7 @@ function cleanPatient(p) {
   return {
     name: cut(p.name, 120),
     age: cut(p.age, 10),
-    sex: cut(p.sex, 10),
+    gender: cut(patGender(p), 10),
     fileNo: cut(p.fileNo, 60),
     note: cut(p.note, 500),
     date: cut(p.date, 10),
@@ -874,7 +874,7 @@ async function openCase(id) {
     <div class="rec-detail-body">
       ${c.imageThumb ? `<img class="rec-thumb" src="${c.imageThumb}" alt="${esc(t('preview.alt'))}">` : ''}
       <div class="rec-fields">
-        <p><span>${esc(t('records.age'))}:</span> ${esc(p.age || '—')} · <span>${esc(t('records.sex'))}:</span> ${esc(sexLabel(p.sex))}</p>
+        <p><span>${esc(t('records.age'))}:</span> ${esc(p.age || '—')} · <span>${esc(t('records.gender'))}:</span> ${esc(genderLabel(patGender(p)))}</p>
         <p><span>${esc(t('records.fileNo'))}:</span> ${esc(p.fileNo || '—')}</p>
         <p><span>${esc(t('records.date'))}:</span> ${esc(formatDate(p.date))}</p>
         <p><span>${esc(t('records.doctor'))}:</span> ${esc(p.doctor || '—')}</p>
@@ -1174,7 +1174,7 @@ function renderDashboard(rows) {
 
 /* ================= research export ================= */
 const EXPORT_COLUMNS = [
-  'case_id', 'created_at', 'exam_date', 'patient_name', 'patient_age', 'patient_sex',
+  'case_id', 'created_at', 'exam_date', 'patient_name', 'patient_age', 'patient_gender',
   'file_no', 'doctor', 'clinical_note', 'model_version',
   'predicted_class', 'predicted_probability_pct',
   'prob_covid19_pct', 'prob_normal_pct', 'prob_viral_pneumonia_pct',
@@ -1196,7 +1196,7 @@ function exportRow(r) {
     exam_date: p.date || '',
     patient_name: p.name || '',
     patient_age: p.age || '',
-    patient_sex: sexCanonical(p.sex),
+    patient_gender: genderCanonical(patGender(p)),
     file_no: p.fileNo || '',
     doctor: p.doctor || '',
     clinical_note: p.note || '',

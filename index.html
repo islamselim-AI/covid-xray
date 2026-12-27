@@ -38,12 +38,10 @@
     <span data-i18n="banner.placeholderBody">الأرقام المعروضة هنا ليست نتيجة حقيقية، ولا يجوز استخدامها أو عرضها كتحليل. سيُستبدل ملف الموديل بأوزان النموذج المدرَّب.</span>
   </div>
 
-  <div class="banner banner-info" role="note">
-    <strong data-i18n="banner.disclaimerTitle">تنبيه دائم:</strong>
-    <span data-i18n="banner.disclaimerBody">هذه الأداة ليست جهازًا طبيًا، ولا تُصدر تشخيصًا. النتيجة استرشادية فقط، ويجب مراجعة طبيب مختص.</span>
+  <div id="top-notice" class="top-notice" role="note">
+    <p class="tn-legal" data-i18n="notice.legal">أداة بحثية وتعليمية، ليست جهازًا طبيًا ولا تُصدر تشخيصًا. دُرِّب النموذج وقِيست دقته على صور من مجموعة بياناته البحثية فقط، فنتيجته على أي صورة من جهاز أو مستشفى آخر غير موثوقة. النتيجة استرشادية فقط، ويجب مراجعة طبيب مختص.</p>
+    <p id="trial-banner" class="tn-trial hidden" role="status"></p>
   </div>
-
-  <div id="trial-banner" class="banner banner-trial hidden" role="status"></div>
 
   <div id="store-banner" class="banner banner-store hidden" role="note"></div>
 
@@ -63,11 +61,6 @@
     <!-- ============ view: new case ============ -->
     <div id="view-new">
 
-      <div class="banner banner-warn flow-warn" role="note">
-        <strong data-i18n="flow.warnTitle">قبل أن تجرّب:</strong>
-        <span data-i18n="flow.warnBody">هذا النموذج دُرِّب وقِيست دقته على صور من مجموعة بياناته البحثية فقط. على أي صورة من جهاز أو مستشفى آخر — بما فيها أشعة مرضاك — النتيجة غير موثوقة، وقد يعطي درجة عالية جدًا وهو مخطئ. لذلك ترفض الأداة الصور الفارغة أو الملوّنة أو ذات المقاس غير المنطقي قبل التحليل.</span>
-      </div>
-
       <!-- 1) intake -->
       <section class="card" aria-labelledby="h-patient">
         <h2 id="h-patient"><span class="num" data-i18n="num.1">١</span> <span data-i18n="form.patient.h">بيانات المريض</span></h2>
@@ -85,13 +78,13 @@
             <span class="err" id="e-age"></span>
           </label>
 
-          <label for="p-sex"><span data-i18n="form.sex">الجنس</span> <span class="req req-mark">*</span>
-            <select id="p-sex">
-              <option value="" data-i18n="form.sex.choose">— اختر —</option>
-              <option value="male" data-i18n="form.sex.male">ذكر</option>
-              <option value="female" data-i18n="form.sex.female">أنثى</option>
+          <label for="p-gender"><span data-i18n="form.gender">النوع</span> <span class="req req-mark">*</span>
+            <select id="p-gender">
+              <option value="" data-i18n="form.gender.choose">— اختر —</option>
+              <option value="male" data-i18n="form.gender.male">ذكر</option>
+              <option value="female" data-i18n="form.gender.female">أنثى</option>
             </select>
-            <span class="err" id="e-sex"></span>
+            <span class="err" id="e-gender"></span>
           </label>
 
           <label for="p-file"><span data-i18n="form.file">رقم الملف / المرجع</span> <span class="req req-mark">*</span>
@@ -148,7 +141,6 @@
         </label>
         <p class="lock-note hidden" id="run-lock-note" data-i18n="form.run.lock">أكمل البيانات وارفع الصورة أولًا.</p>
         <button id="run" type="button" class="btn btn-primary" disabled data-i18n="form.run.btn">تحليل الصورة</button>
-        <p id="trial-left" class="trial-left hidden"></p>
         <p id="run-note" class="muted small"></p>
       </section>
 
@@ -184,12 +176,7 @@
 
         <div class="limits">
           <h3 data-i18n="result.limitsTitle">حدود يجب قراءتها قبل أي استخدام</h3>
-          <ul>
-            <li data-i18n="result.limits.1">النموذج يعرف ثلاث فئات فقط: كوفيد-19، طبيعي، التهاب رئوي فيروسي. لا يعرف «عتامة الرئة» (Lung Opacity)، وأي صورة من هذا النوع ستُصنَّف قسرًا داخل الفئات الثلاث.</li>
-            <li data-i18n="result.limits.2">مدرَّب على مجموعة بيانات بحثية عامة (COVID-19 Radiography Database) مجمَّعة من مصادر ومستشفيات مختلفة؛ الأداء عادةً ينخفض على صور من جهاز أو مستشفى آخر.</li>
-            <li data-i18n="result.limits.3">الأشعة السينية للصدر ليست اختبارًا تشخيصيًا لكوفيد-19؛ التشخيص يعتمد على الفحص السريري والتحاليل المعملية.</li>
-            <li data-i18n="result.limits.4">النموذج لا يقرأ أي شيء غير الرئة في الصورة، ولا يصلح لتقييم أي مرض آخر.</li>
-          </ul>
+          <p class="limits-link"><a href="#about" data-i18n="result.limitsLink">الحدود الكاملة مشروحة في قسم «عن الأداة والنموذج» بالأسفل.</a></p>
         </div>
 
         <div class="disclaimer">
@@ -326,9 +313,8 @@
 <footer class="site-foot no-print">
   <div class="wrap">
     <p class="foot-strong" data-i18n="foot.strong">أداة بحثية وتعليمية — ليست جهازًا طبيًا ولا تُصدر تشخيصًا.</p>
-    <p class="muted small" data-i18n="foot.owner">النموذج والمشروع ملك فكري لإسلام أحمد سليم (Islam Selim) — عرض بحثي/تعليمي، ويجوز استخدامه في المحاضرات ولأي غرض آخر.</p>
-    <p class="muted small"><span id="foot-model">—</span></p>
-    <p class="muted small" data-i18n="foot.data">البيانات: COVID-19 Radiography Database (Kaggle) — للاستخدام الأكاديمي غير التجاري. الكود: Apache-2.0.</p>
+    <p class="muted small" id="foot-who">—</p>
+    <p class="muted small" data-i18n="foot.data">البيانات: COVID-19 Radiography Database (Kaggle) · الكود: Apache-2.0 — استخدام أكاديمي غير تجاري</p>
   </div>
 </footer>
 

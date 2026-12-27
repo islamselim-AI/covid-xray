@@ -38,11 +38,15 @@ service cloud.firestore {
         && d.image is string && d.image.size() >= 100 && d.image.size() <= 900000
         && d.imageBytes is int && d.imageBytes >= 0 && d.imageBytes <= 900000
         && d.patient is map
-        && d.patient.keys().hasOnly(['name', 'age', 'sex', 'fileNo', 'note', 'date', 'doctor'])
-        && d.patient.keys().hasAll(['name', 'age', 'sex', 'fileNo', 'note', 'date', 'doctor'])
+        // `gender` is the current field; `sex` stays allowed so a browser still
+        // running the older bundle keeps writing, and old documents stay valid.
+        && d.patient.keys().hasOnly(['name', 'age', 'gender', 'sex', 'fileNo', 'note', 'date', 'doctor'])
+        && d.patient.keys().hasAll(['name', 'age', 'fileNo', 'note', 'date', 'doctor'])
+        && (d.patient.keys().hasAll(['gender']) || d.patient.keys().hasAll(['sex']))
         && d.patient.name is string && d.patient.name.size() <= 120
         && d.patient.age is string && d.patient.age.size() <= 10
-        && d.patient.sex is string && d.patient.sex.size() <= 10
+        && (!d.patient.keys().hasAll(['gender']) || (d.patient.gender is string && d.patient.gender.size() <= 10))
+        && (!d.patient.keys().hasAll(['sex']) || (d.patient.sex is string && d.patient.sex.size() <= 10))
         && d.patient.fileNo is string && d.patient.fileNo.size() <= 60
         && d.patient.note is string && d.patient.note.size() <= 500
         && d.patient.date is string && d.patient.date.size() <= 10

@@ -47,10 +47,14 @@
     return (y && m && d) ? `${d}/${m}/${y}` : String(iso);
   }
 
-  /* Saved cases from the Arabic-only build store the Arabic word for sex. */
-  function sexText(v) {
-    if (v === 'male' || v === 'ذكر') return t('form.sex.male');
-    if (v === 'female' || v === 'أنثى') return t('form.sex.female');
+  /* The field is `gender`; older records carry `sex`, the oldest the Arabic word. */
+  function patGender(p) {
+    if (!p) return '';
+    return (p.gender != null && p.gender !== '') ? p.gender : (p.sex || '');
+  }
+  function genderText(v) {
+    if (v === 'male' || v === 'ذكر') return t('form.gender.male');
+    if (v === 'female' || v === 'أنثى') return t('form.gender.female');
     return v || '—';
   }
 
@@ -72,13 +76,20 @@
       conf: probs[top],
       confLabel: confidenceLabel(probs[top]),
       gap: (sorted[0] - sorted[1]) * 100,
-      patient: src.patient || {},
+      patient: normalisePatient(src.patient),
       image: src.imageThumb || src.image || null,
       model: src.model || (window.CXR && window.CXR.meta && window.CXR.meta.model) || 'CNN_Covid19_Xray_V1',
       createdAt: src.createdAt || new Date().toISOString(),
       placeholder: !!(window.CXR && window.CXR.placeholder),
       trial: !fromRecords && !!(window.CXR && window.CXR.trialResult),
     };
+  }
+
+  function normalisePatient(p) {
+    if (!p) return {};
+    const out = Object.assign({}, p);
+    if ((out.gender == null || out.gender === '') && out.sex) out.gender = out.sex;
+    return out;
   }
 
   /* ---------------- file name ---------------- */
@@ -194,7 +205,7 @@
         rows: [
           kv(t('r.name'), s.patient.name),
           kv(t('r.age'), s.patient.age),
-          kv(t('r.sex'), s.patient.sex ? sexText(s.patient.sex) : ''),
+          kv(t('r.gender'), patGender(s.patient) ? genderText(patGender(s.patient)) : ''),
           kv(t('r.fileNo'), s.patient.fileNo),
           kv(t('r.date'), formatDate(s.patient.date)),
           kv(t('r.doctor'), s.patient.doctor),
@@ -439,7 +450,7 @@
             <table class="pr-table">
               ${row(t('r.name'), p.name)}
               ${row(t('r.age'), p.age)}
-              ${row(t('r.sex'), p.sex ? sexText(p.sex) : '')}
+              ${row(t('r.gender'), patGender(p) ? genderText(patGender(p)) : '')}
               ${row(t('r.fileNo'), p.fileNo)}
               ${row(t('r.date'), formatDate(p.date))}
               ${row(t('r.doctor'), p.doctor)}

@@ -234,6 +234,9 @@ input:focus,select:focus{outline:2px solid var(--blue);outline-offset:1px;border
 .limits{background:#F7F9FC;border:1px solid #E1E8F1}
 .limits ul{margin:0;padding-inline-start:22px}
 .limits li{margin-bottom:8px;font-size:16.5px}
+.limits-link{margin:0;font-size:16.5px}
+.limits-link a{color:var(--blue-dark);text-decoration:underline;text-underline-offset:2px}
+.limits-link a:hover{color:var(--navy)}
 .disclaimer{background:#FFF8E8;border:1px solid var(--warn-line);color:#4A3200}
 .disclaimer p{margin:0 0 10px;font-size:16.5px}
 .disclaimer .en{font-size:14.5px;color:#6B5220;margin:0}
@@ -480,6 +483,11 @@ html[dir="ltr"] .head-side{align-items:flex-start}
 
 /* ================= analysis-flow warning + upload rejection ================= */
 .flow-warn{margin:20px 0 0}
+.top-notice{margin:22px 0 0;padding:16px 20px;border-radius:14px;background:var(--sky-light,#E9F2FB);
+  border:1px solid #C9D9EC;border-inline-start:6px solid var(--blue);color:var(--navy)}
+.top-notice .tn-legal{margin:0;font-size:15px;line-height:1.75}
+.top-notice .tn-trial{margin:10px 0 0;padding:10px 0 0;border-top:1px solid #C9D9EC;font-size:15px;line-height:1.7}
+.top-notice .tn-trial:empty{display:none}
 .upload-note{
   margin:0 0 14px;padding:12px 14px;border-radius:12px;
   background:#FFF4E0;border:1px solid #E9B44C;border-inline-start:6px solid #C98600;
