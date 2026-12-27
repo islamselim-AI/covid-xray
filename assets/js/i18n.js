@@ -37,9 +37,10 @@
     fr: '<svg viewBox="0 0 30 20" aria-hidden="true" focusable="false"><rect width="10" height="20" fill="#002395"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ED2939"/></svg>',
   };
 
-  /* Order in the switcher: Arabic first because it is the default language,
-     then English, then the rest in the order they are being published. */
-  const ORDER = ['ar', 'en', 'de', 'tr', 'ru', 'es', 'fr', 'it'];
+  /* Order in the switcher, as he set it: Arabic first because it is the default
+     language, then English, Turkey, Germany, Spain, Russia, France, and Italy
+     after French. A language missing from LANGS simply does not appear. */
+  const ORDER = ['ar', 'en', 'tr', 'de', 'es', 'ru', 'fr', 'it'];
 
   /* One entry per interface language. `label` is what the language menu shows. */
   const LANGS = [
