@@ -36,7 +36,7 @@
 
       'head.badge': 'أداة بحثية وتعليمية',
       'head.h1': 'تحليل أشعة الصدر السينية',
-      'head.sub': 'نموذج تعلّم عميق من مشروع <strong>Islam Selim</strong> على Kaggle — يصنّف الصورة إلى ثلاثة احتمالات: كوفيد-19، طبيعي، التهاب رئوي فيروسي.',
+      'head.sub': 'نموذج تعلّم عميق من مشروع <strong><span class="nm">إسلام أحمد سليم</span> - <span class="nm" dir="ltr">Islam Selim</span></strong> على Kaggle — يصنّف الصورة إلى ثلاثة احتمالات: كوفيد-19، طبيعي، التهاب رئوي فيروسي.',
 
       'auth.signedOut': 'غير مسجّل الدخول',
       'auth.signIn': 'تسجيل الدخول',
@@ -361,7 +361,7 @@
 
       'head.badge': 'Research & teaching tool',
       'head.h1': 'Chest X-ray analysis',
-      'head.sub': 'A deep-learning model from <strong>Islam Selim</strong>\'s Kaggle project — it sorts an image into three possibilities: COVID-19, Normal, Viral Pneumonia.',
+      'head.sub': 'A deep-learning model from the Kaggle project of <strong><span class="nm">Islam Ahmad Selim</span> - <span class="nm" dir="rtl">إسلام أحمد سليم</span></strong>. It sorts an image into three possibilities: COVID-19, Normal, Viral Pneumonia.',
 
       'auth.signedOut': 'Signed out',
       'auth.signIn': 'Sign in',
