@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحليل أشعة الصدر — أداة بحثية</title>
+<meta name="description" content="أداة بحثية وتعليمية لتحليل صور الأشعة السينية للصدر بنموذج تعلّم عميق. النتيجة استرشادية فقط وليست تشخيصًا طبيًا.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230B2545'/%3E%3Cpath d='M14 34h8l4-12 6 24 5-16 3 4h10' fill='none' stroke='%237FB2E5' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/fonts/cairo.css">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/print.css" media="print">
+</head>
+<body>
+
+<header class="site-head no-print">
+  <div class="wrap">
+    <div class="head-row">
+      <div>
+        <span class="badge">أداة بحثية وتعليمية</span>
+        <h1>تحليل أشعة الصدر السينية</h1>
+        <p class="sub">نموذج تعلّم عميق من مشروع <strong>Islam Selim</strong> على Kaggle — يصنّف الصورة إلى ثلاثة احتمالات: كوفيد-19، طبيعي، التهاب رئوي فيروسي.</p>
+      </div>
+      <div id="auth-box" class="auth-box">
+        <span id="auth-state" class="auth-state">غير مسجّل الدخول</span>
+        <button id="auth-btn" type="button" class="btn btn-small btn-ghost-light">تسجيل الدخول</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div id="banner-placeholder" class="banner banner-warn hidden" role="status">
+    <strong>نسخة تجريبية — الموديل غير مدرَّب بعد.</strong>
+    الأرقام المعروضة هنا ليست نتيجة حقيقية، ولا يجوز استخدامها أو عرضها كتحليل. سيُستبدل ملف الموديل بأوزان النموذج المدرَّب.
+  </div>
+
+  <div class="banner banner-info" role="note">
+    <strong>تنبيه دائم:</strong> هذه الأداة ليست جهازًا طبيًا، ولا تُصدر تشخيصًا. النتيجة استرشادية فقط، ويجب مراجعة طبيب مختص.
+  </div>
+
+  <div id="store-banner" class="banner banner-store hidden" role="note"></div>
+
+  <div id="loading" class="card loading-card">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>جارٍ تحميل النموذج… <span id="loading-note">المرة الأولى قد تأخذ بعض الوقت (حجم الموديل كبير).</span></p>
+  </div>
+
+  <nav id="tabs" class="tabs hidden" aria-label="أقسام الأداة">
+    <button id="tab-new" class="tab active" type="button">تحليل جديد</button>
+    <button id="tab-records" class="tab" type="button">الحالات السابقة</button>
+    <button id="tab-dash" class="tab" type="button">لوحة المتابعة</button>
+  </nav>
+
+  <div id="app" class="hidden">
+
+    <!-- ============ view: new case ============ -->
+    <div id="view-new">
+
+      <!-- 1) intake -->
+      <section class="card" aria-labelledby="h-patient">
+        <h2 id="h-patient"><span class="num">١</span> بيانات المريض</h2>
+        <p class="card-note">تُكتب هذه البيانات في التقرير وتُستخدم في اسم الملف. الحقول المعلَّمة بـ <span class="req">*</span> مطلوبة قبل رفع الصورة.</p>
+
+        <div class="grid">
+          <label for="p-name">اسم المريض <span class="req">*</span>
+            <input id="p-name" type="text" autocomplete="off" placeholder="الاسم كما سيظهر في التقرير">
+            <span class="err" id="e-name"></span>
+          </label>
+
+          <label for="p-age">السن <span class="req">*</span>
+            <input id="p-age" type="number" min="0" max="120" inputmode="numeric" placeholder="بالسنوات">
+            <span class="err" id="e-age"></span>
+          </label>
+
+          <label for="p-sex">الجنس <span class="req">*</span>
+            <select id="p-sex">
+              <option value="">— اختر —</option>
+              <option value="ذكر">ذكر</option>
+              <option value="أنثى">أنثى</option>
+            </select>
+            <span class="err" id="e-sex"></span>
+          </label>
+
+          <label for="p-file">رقم الملف / المرجع <span class="req">*</span>
+            <input id="p-file" type="text" autocomplete="off" placeholder="مثال: A-1024">
+            <span class="err" id="e-file"></span>
+          </label>
+
+          <label for="p-date">تاريخ الأشعة <span class="req">*</span>
+            <input id="p-date" type="date">
+            <span class="err" id="e-date"></span>
+          </label>
+
+          <label for="p-doc">اسم الطبيب
+            <input id="p-doc" type="text" autocomplete="off" placeholder="اختياري">
+            <span class="err"></span>
+          </label>
+        </div>
+
+        <label class="full" for="p-note">الشكوى / ملاحظة سريرية
+          <textarea id="p-note" rows="3" maxlength="500" placeholder="اختياري — تُكتب في التقرير كما هي (حتى ٥٠٠ حرف)"></textarea>
+        </label>
+      </section>
+
+      <!-- 2) upload -->
+      <section id="card-upload" class="card locked" aria-labelledby="h-upload">
+        <h2 id="h-upload"><span class="num">٢</span> صورة الأشعة</h2>
+        <p class="lock-note" id="lock-note">أكمل بيانات المريض أولًا لفتح رفع الصورة.</p>
+
+        <div id="drop" class="dropzone" tabindex="0" role="button" aria-label="اختيار صورة أشعة من الجهاز">
+          <div class="dz-icon" aria-hidden="true">＋</div>
+          <p class="dz-main">اسحب صورة الأشعة وأفلتها هنا، أو اضغط للاختيار</p>
+          <p class="dz-hint">PNG أو JPG — حتى ١٥ ميجابايت.</p>
+          <p class="dz-hint">الأداة تفترض أن الصورة أشعة سينية للصدر؛ أي صورة أخرى ستُصنَّف داخل الفئات الثلاث بلا معنى.</p>
+          <input id="file" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only">
+        </div>
+
+        <div id="preview-box" class="preview-box hidden">
+          <img id="preview" alt="معاينة صورة الأشعة المرفوعة">
+          <div class="preview-meta">
+            <p id="file-meta" class="muted"></p>
+            <button id="change" type="button" class="btn btn-ghost">تغيير الصورة</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3) consent + run -->
+      <section id="card-run" class="card locked" aria-labelledby="h-run">
+        <h2 id="h-run"><span class="num">٣</span> الإقرار والتحليل</h2>
+        <label class="consent">
+          <input id="consent" type="checkbox">
+          <span>أقر بأن هذه الأداة للاسترشاد البحثي والتعليمي فقط، وأن نتيجتها ليست تشخيصًا طبيًا ولا تُغني عن مراجعة طبيب مختص.</span>
+        </label>
+        <p class="lock-note hidden" id="run-lock-note">أكمل البيانات وارفع الصورة أولًا.</p>
+        <button id="run" type="button" class="btn btn-primary" disabled>تحليل الصورة</button>
+        <p id="run-note" class="muted small"></p>
+      </section>
+
+      <!-- 4) result -->
+      <section id="result-card" class="card hidden" aria-labelledby="h-result" aria-live="polite">
+        <h2 id="h-result"><span class="num">٤</span> النتيجة</h2>
+
+        <div class="verdict">
+          <p class="verdict-label">الفئة الأعلى احتمالًا</p>
+          <p id="verdict-class" class="verdict-class">—</p>
+          <p id="verdict-conf" class="verdict-conf">—</p>
+        </div>
+
+        <ul id="bars" class="bars"></ul>
+
+        <div class="interp">
+          <h3>ماذا تعني هذه النتيجة؟</h3>
+          <p id="interp-text"></p>
+          <p class="muted small">درجة الثقة هي مخرجات النموذج (softmax) وليست معايرة إحصائيًا، فلا تُقرأ كاحتمال سريري.</p>
+        </div>
+
+        <div class="limits">
+          <h3>حدود يجب قراءتها قبل أي استخدام</h3>
+          <ul>
+            <li>النموذج يعرف ثلاث فئات فقط: كوفيد-19، طبيعي، التهاب رئوي فيروسي. لا يعرف «عتامة الرئة» (Lung Opacity)، وأي صورة من هذا النوع ستُصنَّف قسرًا داخل الفئات الثلاث.</li>
+            <li>مدرَّب على مجموعة بيانات بحثية عامة (COVID-19 Radiography Database) مجمَّعة من مصادر ومستشفيات مختلفة؛ الأداء عادةً ينخفض على صور من جهاز أو مستشفى آخر.</li>
+            <li>الأشعة السينية للصدر ليست اختبارًا تشخيصيًا لكوفيد-19؛ التشخيص يعتمد على الفحص السريري والتحاليل المعملية.</li>
+            <li>النموذج لا يقرأ أي شيء غير الرئة في الصورة، ولا يصلح لتقييم أي مرض آخر.</li>
+          </ul>
+        </div>
+
+        <div class="disclaimer">
+          <h3>إخلاء مسؤولية</h3>
+          <p>هذه النتيجة استرشادية فقط، وليست تشخيصًا طبيًا، ولا تُعد بديلًا عن الفحص السريري أو التحاليل المعملية أو الأشعة المقطعية. يجب مراجعة طبيب مختص قبل اتخاذ أي قرار طبي. الأداة نموذج بحثي/تعليمي غير معتمد من أي جهة تنظيمية.</p>
+          <p class="en" dir="ltr">Research and teaching demonstration only. Not a medical device. Not a diagnosis. A qualified physician must review every result.</p>
+        </div>
+      </section>
+
+      <!-- 5) report -->
+      <section id="report-card" class="card hidden" aria-labelledby="h-report">
+        <h2 id="h-report"><span class="num">٥</span> التقرير</h2>
+        <label class="fname-row" for="fname">اسم الملف
+          <input id="fname" type="text" autocomplete="off" spellcheck="false" dir="auto">
+        </label>
+        <p class="muted small">الاسم مقترح من اسم المريض وتاريخ الأشعة، ويمكنك تعديله قبل التنزيل.
+        بعض الأجهزة لا تحفظ الأسماء العربية عند التنزيل؛ لو ظهر الملف باسم «download» اكتب هنا اسمًا لاتينيًا وأعد التنزيل.</p>
+        <div class="report-actions">
+          <button id="dl-word" type="button" class="btn btn-primary">تحميل Word (.docx)</button>
+          <button id="dl-pdf" type="button" class="btn btn-secondary">PDF (طباعة / حفظ كـ PDF)</button>
+        </div>
+        <p class="muted small">زر PDF يفتح نافذة الطباعة: اختر «حفظ كـ PDF» كوجهة. اسم الملف مقترح من اسم المريض وتاريخ الأشعة.</p>
+        <p id="save-state" class="save-state"></p>
+      </section>
+
+    </div>
+
+    <!-- ============ view: records ============ -->
+    <div id="view-records" class="hidden">
+      <section class="card" aria-labelledby="h-records">
+        <h2 id="h-records">الحالات السابقة</h2>
+        <p class="card-note" id="records-privacy">الحالات تُحفظ على سيرفرات Google تحت حساب الطبيب، وليست على الجهاز. الصورة تُحفظ مصغَّرة داخل السجل.</p>
+
+        <div id="records-auth-note" class="banner banner-info hidden">
+          سجّل الدخول من أعلى الصفحة لعرض الحالات المحفوظة.
+        </div>
+
+        <div class="search-row">
+          <input id="rec-search" type="search" placeholder="ابحث بالاسم أو رقم الملف…" autocomplete="off">
+          <button id="rec-refresh" type="button" class="btn btn-ghost">تحديث</button>
+        </div>
+
+        <div class="export-row">
+          <span class="muted small">تصدير ملف البحث:</span>
+          <button id="export-csv" type="button" class="btn btn-ghost btn-small">CSV (إكسل)</button>
+          <button id="export-json" type="button" class="btn btn-ghost btn-small">JSON</button>
+        </div>
+
+        <p id="rec-status" class="muted small"></p>
+        <ul id="rec-list" class="rec-list"></ul>
+        <div id="rec-detail" class="rec-detail hidden"></div>
+      </section>
+    </div>
+
+    <!-- ============ view: dashboard ============ -->
+    <div id="view-dash" class="hidden">
+      <section class="card" aria-labelledby="h-dash">
+        <h2 id="h-dash">لوحة المتابعة</h2>
+        <p class="card-note">كل الأرقام هنا محسوبة على <strong>الحالات التي راجعها الطبيب فقط</strong>. ليست نسبة دقة رسمية للموديل، وتتحسن دقتها كلما زاد عدد المراجعات.</p>
+        <p id="dash-status" class="muted small"></p>
+        <div id="dash-cards" class="stat-grid"></div>
+        <div id="dash-body"></div>
+      </section>
+    </div>
+
+  </div>
+
+  <section class="card about" id="about" aria-labelledby="h-about">
+    <h2 id="h-about">عن الأداة والنموذج</h2>
+    <p class="about-lead">
+      أداة بحثية وتعليمية بُنيت حول نموذج تعلّم عميق من مشروع <strong>إسلام أحمد سليم (Islam Selim)</strong> على Kaggle.
+      ترفع صورة أشعة سينية للصدر، فيعطي النموذج درجة لكل فئة من ثلاث فئات، ثم يُجمَّع ذلك في تقرير.
+      <strong>النتيجة استرشادية فقط، وليست تشخيصًا طبيًا.</strong>
+    </p>
+
+    <div class="about-grid">
+      <div class="about-box">
+        <h3>ما هو النموذج</h3>
+        <ul>
+          <li>شبكة تلافيفية (CNN) مبنية من الصفر، بلا نقل تعلّم ولا نموذج جاهز.</li>
+          <li>ثلاث طبقات تلافيف (٣٢، ٦٤، ١٢٨ مرشّحًا)، ثم طبقة كثيفة، ثم مخرج من ثلاث فئات.</li>
+          <li>المدخل: صورة بمقاس ١٥٠×١٥٠ بكسل، ثلاث قنوات، مقسومة على ٢٥٥.</li>
+          <li>مدرَّب على مجموعة بيانات <span class="ltr" dir="ltr">COVID-19 Radiography Database</span> المنشورة على Kaggle (استخدام أكاديمي غير تجاري).</li>
+        </ul>
+      </div>
+
+      <div class="about-box">
+        <h3>ثلاث فئات فقط — ولا شيء غيرها</h3>
+        <ul>
+          <li><span class="ltr" dir="ltr">COVID-19</span> · طبيعي · التهاب رئوي فيروسي.</li>
+          <li>ليس كاشفًا عامًا لأمراض الصدر: لا يعرف عتامة الرئة (<span class="ltr" dir="ltr">Lung Opacity</span>)، ولا الالتهاب البكتيري، ولا الكسور، ولا الأورام.</li>
+          <li>أي صورة لا تنتمي للفئات الثلاث ستُصنَّف داخلها قسرًا، والنتيجة بلا معنى.</li>
+        </ul>
+      </div>
+
+      <div class="about-box">
+        <h3>ماذا تعني الأرقام</h3>
+        <ul>
+          <li>كل رقم درجة يوزّعها النموذج على الفئات الثلاث، ومجموعها ١٠٠٪، وليست احتمالات سريرية معايرة.</li>
+          <li>الفارق الصغير بين أعلى فئتين يعني أن النموذج غير حاسم في هذه الصورة.</li>
+          <li>درجة الثقة تصف مخرجات النموذج، ولا تصف دقته على حالة هذا المريض.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="about-results" class="about-results hidden">
+      <h4>نتائج النموذج على مجموعة الاختبار</h4>
+      <p id="about-headline" class="about-headline"></p>
+      <table class="stat-table about-metrics">
+        <thead><tr><th>الفئة</th><th class="tnum">الدقة (precision)</th><th class="tnum">الاستدعاء (recall)</th><th class="tnum">F1</th><th class="tnum">عدد صور الاختبار</th></tr></thead>
+        <tbody id="about-metrics-body"></tbody>
+      </table>
+      <p id="about-caveat" class="about-caveat"></p>
+    </div>
+
+    <div class="about-limits">
+      <h3>حدود يجب أن تُقرأ قبل الاستخدام</h3>
+      <ul>
+        <li>مجموعة البيانات بحثية، مجمَّعة من مصادر ومستشفيات وأجهزة مختلفة؛ والأداء ينخفض عادةً على صور من جهاز أو مستشفى آخر.</li>
+        <li>النموذج مدرَّب حديثًا، لكن صور المجموعة من حقبة كوفيد (٢٠٢٠)، والمظاهر الرئوية لكوفيد على الأشعة السينية تتداخل مع التهابات فيروسية أخرى.</li>
+        <li>الأشعة السينية للصدر ليست اختبارًا تشخيصيًا لكوفيد-١٩؛ التشخيص يعتمد على الفحص السريري والتحاليل المعملية.</li>
+        <li>الأداة ليست جهازًا طبيًا، وغير معتمدة من أي جهة تنظيمية، ولا تصلح لاتخاذ قرار طبي.</li>
+      </ul>
+    </div>
+
+    <div class="about-owner">
+      <h3>الملكية والاستخدام</h3>
+      <p>النموذج والمشروع <strong>ملك فكري لإسلام أحمد سليم</strong>، ويجوز له استخدامه في محاضراته ولأي غرض آخر.
+      هذا الموقع عرض بحثي وتعليمي للنموذج، وليس جهازًا طبيًا ولا يُصدر تشخيصًا، ولا يُغني عن مراجعة طبيب مختص.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot no-print">
+  <div class="wrap">
+    <p class="foot-strong">أداة بحثية وتعليمية — ليست جهازًا طبيًا ولا تُصدر تشخيصًا.</p>
+    <p class="muted small">النموذج والمشروع ملك فكري لإسلام أحمد سليم (Islam Selim) — عرض بحثي/تعليمي، ويجوز استخدامه في المحاضرات ولأي غرض آخر.</p>
+    <p class="muted small">النموذج: <span id="foot-model">—</span> · المدخل ١٥٠×١٥٠ بكسل · الفئات: كوفيد-١٩ / طبيعي / التهاب رئوي فيروسي</p>
+    <p class="muted small">البيانات: COVID-19 Radiography Database (Kaggle) — للاستخدام الأكاديمي غير التجاري. الكود: Apache-2.0.</p>
+  </div>
+</footer>
+
+<!-- printed report (hidden on screen) -->
+<div id="print-report" aria-hidden="true"></div>
+
+<script src="assets/vendor/tf.min.js"></script>
+<script src="assets/vendor/docx.iife.js"></script>
+<script src="assets/vendor/firebase-app-compat.js"></script>
+<script src="assets/vendor/firebase-auth-compat.js"></script>
+<script src="assets/vendor/firebase-firestore-compat.js"></script>
+<script src="assets/js/firebase-config.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/report.js"></script>
+</body>
+</html>

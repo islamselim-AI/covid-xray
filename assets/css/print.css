@@ -1,0 +1,93 @@
+/* Print stylesheet — used by the "PDF (طباعة / حفظ كـ PDF)" button.
+   The on-screen app is hidden; #print-report is rendered as an A4 report. */
+
+@page{
+  size:A4;
+  margin:12mm 11mm 15mm 11mm;
+}
+
+@media print{
+  html,body{background:#fff !important}
+  body{font-size:11.5pt;line-height:1.55;color:#000}
+  body > *:not(#print-report){display:none !important}
+
+  #print-report{
+    display:block !important;
+    direction:rtl;
+    font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;
+    color:#111;
+  }
+
+  /* footer block at the end of the report (a position:fixed footer inside the page
+     margin box creates a phantom extra page in Chrome's print engine) */
+  #print-report .pr-foot{
+    margin-top:9px;
+    font-size:7.5pt;
+    line-height:1.45;
+    color:#333;
+    border-top:1px solid #9CB6D4;
+    padding-top:4px;
+    text-align:center;
+    page-break-inside:avoid;
+  }
+
+  .pr-head{
+    display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+    border-bottom:3px solid #0B2545;
+    padding-bottom:4px;margin-bottom:8px;
+  }
+  .pr-head h1{font-size:15.5pt;margin:0 0 1px;color:#0B2545;line-height:1.2}
+  .pr-head .pr-sub{font-size:9pt;color:#3B5375;margin:0;line-height:1.3}
+  .pr-head .pr-sub-model{font-size:7.5pt;color:#5B6C87}
+  .pr-head .pr-tag{
+    font-size:8.5pt;font-weight:700;color:#7A4E00;background:#FFF4E0;
+    border:1px solid #E9B44C;border-radius:6px;padding:4px 8px;white-space:nowrap;
+  }
+
+  .pr-band{
+    background:#0B2545;color:#fff;border-radius:6px;
+    padding:6px 10px;margin:0 0 8px;
+    display:flex;justify-content:space-between;gap:12px;align-items:center;
+  }
+  .pr-band .pr-class{font-size:13.5pt;font-weight:700}
+  .pr-band .pr-conf{font-size:10pt;color:#BFD8F2}
+
+  .pr-body{display:flex;gap:11px;align-items:flex-start}
+  .pr-img{flex:0 0 54mm}
+  .pr-img img{width:54mm;height:54mm;object-fit:contain;border:1px solid #9CB6D4;border-radius:4px;background:#000}
+  .pr-img .pr-cap{font-size:7.5pt;color:#555;margin:3px 0 0;text-align:center}
+  .pr-main{flex:1 1 auto;min-width:0}
+
+  .pr-sec{margin:0 0 6px}
+  .pr-sec h2{
+    font-size:10pt;color:#0B2545;margin:0 0 3px;
+    border-bottom:1px solid #C9D9EC;padding-bottom:1px;
+  }
+  table.pr-table{width:100%;border-collapse:collapse;font-size:9pt}
+  table.pr-table th,table.pr-table td{border:1px solid #C9D9EC;padding:2px 6px;text-align:right;line-height:1.35}
+  table.pr-table th{background:#E9F2FB;color:#0B2545;font-weight:700;width:32%}
+  table.pr-table td.pr-num{font-variant-numeric:tabular-nums}
+
+  table.pr-probs{width:100%;border-collapse:collapse;font-size:9pt}
+  table.pr-probs th,table.pr-probs td{border:1px solid #C9D9EC;padding:2px 6px;text-align:right;line-height:1.35}
+  table.pr-probs th{background:#E9F2FB;color:#0B2545}
+  table.pr-probs tr.pr-top td{font-weight:700;background:#F2F7FD}
+  table.pr-probs td.pr-num{font-variant-numeric:tabular-nums;text-align:left;direction:ltr}
+
+  .pr-note{font-size:8.5pt;color:#333;margin:4px 0 0;line-height:1.45}
+  .pr-note ul{margin:3px 0 0;padding-inline-start:16px}
+  .pr-note li{margin-bottom:1px}
+
+  .pr-disclaimer{
+    background:#FFF8E8;border:1px solid #E9B44C;border-radius:6px;
+    padding:6px 10px;margin:8px 0 0;font-size:8.5pt;color:#4A3200;line-height:1.45;
+  }
+  .pr-disclaimer strong{display:block;margin-bottom:2px;font-size:9.5pt}
+  .pr-disclaimer .en{font-size:7.5pt;color:#6B5220;margin:4px 0 0;direction:ltr;text-align:left}
+
+  .pr-sign{display:flex;gap:18px;margin-top:9px;font-size:9pt}
+  .pr-sign div{flex:1 1 0;border-top:1px solid #666;padding-top:4px;color:#333}
+
+  .pr-pagebreak{page-break-before:always}
+  .pr-avoid{page-break-inside:avoid}
+}

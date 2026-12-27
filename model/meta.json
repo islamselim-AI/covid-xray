@@ -1,0 +1,36 @@
+{
+  "model": "CNN_Covid19_Xray_V1",
+  "source": "https://www.kaggle.com/code/islamselim/covid19-cnn-scratch-v2",
+  "dataset": "COVID-19 Radiography Database (Kaggle, tawsifurrahman) — academic/non-commercial",
+  "input": "150x150 RGB, pixels/255",
+  "classes": [
+    "Covid-19",
+    "Normal",
+    "Pneumonia"
+  ],
+  "accuracy": 0.97064,
+  "placeholder": false,
+  "macro_f1": 0.9627,
+  "split": "random stratified 80/20, seed 42",
+  "per_class": {
+    "Covid-19": {
+      "precision": 0.9541,
+      "recall": 0.9488,
+      "f1": 0.9515,
+      "support": 723
+    },
+    "Normal": {
+      "precision": 0.9789,
+      "recall": 0.9794,
+      "f1": 0.9792,
+      "support": 2039
+    },
+    "Pneumonia": {
+      "precision": 0.9522,
+      "recall": 0.9628,
+      "f1": 0.9575,
+      "support": 269
+    }
+  },
+  "params": 9014595
+}
