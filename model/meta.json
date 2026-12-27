@@ -1,6 +1,6 @@
 {
   "model": "CNN_Covid19_Xray_V1",
-  "source": "https://www.kaggle.com/code/islamselim/covid19-cnn-scratch-v2",
+  "source": "https://www.kaggle.com/code/islamselim/classification-of-covid-19-using-cnn",
   "dataset": "COVID-19 Radiography Database (Kaggle, tawsifurrahman) — academic/non-commercial",
   "input": "150x150 RGB, pixels/255",
   "classes": [
