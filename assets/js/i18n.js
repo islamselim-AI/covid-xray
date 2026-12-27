@@ -28,11 +28,19 @@
     { code: 'ar', label: 'العربية', dir: 'rtl' },
     { code: 'en', label: 'English', dir: 'ltr' },
     { code: 'de', label: 'Deutsch', dir: 'ltr' },
-    { code: 'es', label: 'Español', dir: 'ltr' },
-    { code: 'fr', label: 'Français', dir: 'ltr' },
-    { code: 'tr', label: 'Türkçe', dir: 'ltr' },
-    { code: 'ru', label: 'Русский', dir: 'ltr' },
+    /* Written and checked, but not approved for the live site yet: `ready: false`
+       keeps a language out of the menu and out of ?lang= until it is reviewed.
+       Publishing one is flipping its flag to true, nothing else. */
+    { code: 'es', label: 'Español', dir: 'ltr', ready: false },
+    { code: 'fr', label: 'Français', dir: 'ltr', ready: false },
+    { code: 'tr', label: 'Türkçe', dir: 'ltr', ready: false },
+    { code: 'ru', label: 'Русский', dir: 'ltr', ready: false },
   ];
+
+  function isReady(code) {
+    const l = LANGS.find((x) => x.code === code);
+    return !!l && l.ready !== false;
+  }
   const DEFAULT_LANG = 'ar';
   const FALLBACK = 'en';
   const STORE_KEY = 'cxr_lang';
@@ -2223,7 +2231,7 @@
   function normalise(code) {
     if (!code) return null;
     const c = String(code).toLowerCase().split(/[-_]/)[0];
-    return has(c) ? c : null;
+    return (has(c) && isReady(c)) ? c : null;
   }
 
   /* Does the *current* language define this key? Used for optional forms
@@ -2318,7 +2326,7 @@
           '<span class="lang-caret" aria-hidden="true"></span>' +
         '</button>' +
         '<ul class="lang-menu" role="listbox" hidden>' +
-        LANGS.map((l) =>
+        LANGS.filter((l) => l.ready !== false).map((l) =>
           '<li role="none"><button type="button" role="option" class="lang-opt" data-lang="' + l.code +
           '" lang="' + l.code + '" aria-selected="' + String(l.code === current) + '">' + l.label + '</button></li>'
         ).join('') +
